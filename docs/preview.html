@@ -238,21 +238,27 @@
 		frame = null;
 	}
 
-	/* The plugin mirrors the theme's variables into its own namespace. */
+	/* Mirrors main.js colors(): reference the theme's variables, but give every
+	   stop its own fallback so the ring still draws when no theme defines them.
+	   Without the fallback a single missing variable invalidates the whole
+	   custom property and the gradient silently disappears. */
+	var FALLBACK = ["#ff6ba8", "#b06bff", "#5b7cff", "#38c8e8", "#57e0a8", "#d8e06a"];
+
 	function syncFrame() {
 		if (!frame) return;
-		var stops = [];
-		for (var i = 1; i <= 6; i++) stops.push("var(--iri-rainbow-" + i + ")");
+		var stops = FALLBACK.map(function (hex, i) {
+			return "var(--iri-rainbow-" + (i + 1) + ", " + hex + ")";
+		});
 		stops.push(stops[0]);
 		frame.style.setProperty("--praid-stops", stops.join(", "));
-		frame.style.setProperty("--praid-ring-width", get("--iri-ring-width"));
-		frame.style.setProperty("--praid-bloom-reach", get("--iri-bloom-reach"));
-		frame.style.setProperty("--praid-speed", get("--iri-ring-speed"));
-		frame.style.setProperty("--praid-level", get("--iri-ring-opacity"));
+		frame.style.setProperty("--praid-ring-width", get("--iri-ring-width", "1.5px"));
+		frame.style.setProperty("--praid-bloom-reach", get("--iri-bloom-reach", "11%"));
+		frame.style.setProperty("--praid-speed", get("--iri-ring-speed", "24s"));
+		frame.style.setProperty("--praid-level", get("--iri-ring-opacity", "0.4"));
 	}
 
-	function get(name) {
-		return getComputedStyle(root).getPropertyValue(name).trim();
+	function get(name, fallback) {
+		return getComputedStyle(root).getPropertyValue(name).trim() || fallback;
 	}
 
 	function setSource(which) {
@@ -278,7 +284,7 @@
 		frame.style.setProperty("--praid-level", "1");
 		pulseTimer = setTimeout(function () {
 			frame.classList.remove("praid-pulsing");
-			frame.style.setProperty("--praid-level", get("--iri-ring-opacity"));
+			frame.style.setProperty("--praid-level", get("--iri-ring-opacity", "0.4"));
 		}, 1100);
 	};
 
@@ -286,7 +292,7 @@
 		setSource("plugin");
 		var on = frame.classList.toggle("praid-sustained");
 		this.classList.toggle("is-on", on);
-		frame.style.setProperty("--praid-level", on ? "1" : get("--iri-ring-opacity"));
+		frame.style.setProperty("--praid-level", on ? "1" : get("--iri-ring-opacity", "0.4"));
 	};
 
 	/* --- appearance ------------------------------------------------------ */
