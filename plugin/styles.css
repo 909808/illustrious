@@ -1,9 +1,21 @@
 /* ============================================================================
    PARA-RAID — styles
 
-   main.js publishes numbers; this file does the drawing. Everything scales off
-   a single inherited --praid-level (0..1), so the plugin can go from resting to
-   working by changing one number and letting the transition carry it.
+   Nothing in here blinks, strobes, or oscillates opacity. Speed is expressed as
+   *how far the colour has spread*, not as flashing: a large area flickering at
+   one or two hertz is a genuine photosensitivity hazard, and it also just looks
+   cheap. The whole effect is driven by one smoothed number, --praid-bleed
+   (0..1), which main.js eases toward its target — so every change arrives as a
+   slow creep rather than a step.
+
+   Layers, outermost first:
+
+     .praid-bleed   holds the mask that decides how far in the colour reaches.
+                    This is the "seep" boundary. It moves; nothing else does.
+       .praid-slick the oil film itself — two conic sweeps struck from
+                    different origins, blended and heavily blurred so their
+                    bands interfere the way a thin film on water does.
+     .praid-edge    the hairline. Crisp, slow, unchanged.
    ========================================================================== */
 
 @property --praid-angle {
@@ -12,24 +24,32 @@
 	initial-value: 0deg;
 }
 
-/* Registering this is what makes it animatable. An unregistered custom
-   property is an opaque token stream, so it can only ever jump between values;
-   registered as a <percentage> it interpolates, and the colour seeps inward
-   instead of stepping. It inherits because the mask that consumes it lives on
-   a child layer, while JS writes it on the frame. */
-@property --praid-bloom-reach {
+/* Registering these is what makes them animatable. An unregistered custom
+   property is an opaque token stream and can only jump between values; as a
+   typed <percentage> and <number> they interpolate, which is the difference
+   between colour seeping inward and colour snapping inward. */
+@property --praid-inner {
 	syntax: "<percentage>";
 	inherits: true;
-	initial-value: 11%;
+	initial-value: 89%;
+}
+
+@property --praid-bleed {
+	syntax: "<number>";
+	inherits: true;
+	initial-value: 0;
 }
 
 .praid-frame {
 	--praid-level: 0.4;
 	--praid-ring-width: 1.5px;
-	--praid-bloom-reach: 11%;
 	--praid-radius: 10px;
 	--praid-speed: 24s;
 	--praid-stops: #ff6ba8, #b06bff, #5b7cff, #38c8e8, #57e0a8, #d8e06a, #ff6ba8;
+
+	/* How soft the film is. Large on purpose: below about 40px the conic bands
+	   stay legible as bands and it reads as a colour wheel, not as liquid. */
+	--praid-slick-blur: 64px;
 
 	position: fixed;
 	inset: 0;
@@ -37,9 +57,9 @@
 	pointer-events: none;
 	contain: layout style paint;
 
-	/* Slower than the opacity transition: brightness should snap to a change
-	   in pace, while depth should feel like something spreading. */
-	transition: --praid-bloom-reach 620ms cubic-bezier(0.22, 1, 0.36, 1);
+	/* Short — main.js has already smoothed the value across many ticks, so this
+	   only needs to round off the 120ms steps between them. */
+	transition: --praid-inner 260ms linear, --praid-bleed 260ms linear;
 }
 
 /* Pane scope: main.js writes left/top/width/height, so inset must let go. */
@@ -55,75 +75,76 @@
 	position: absolute;
 	inset: 0;
 	border-radius: var(--praid-radius);
-	background: conic-gradient(from var(--praid-angle), var(--praid-stops));
-	/* Level changes are eased here rather than in JS — one transition covers
-	   typing nudges, pulses, and settling alike. */
-	transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
-	will-change: opacity;
 }
 
-/* --- the soft bloom -------------------------------------------------------
-   A union of a horizontal and a vertical edge-fade. The union has no inner
-   boundary anywhere, which is the difference between "glow" and "border".
+/* --- the seep -------------------------------------------------------------
+   A radial mask, transparent in the middle and opaque at the edges. Pulling
+   --praid-inner down drags the transparent core toward the centre, so colour
+   advances inward from every edge at once. An ellipse rather than a rectangle
+   fade: liquid spreading across a surface has no straight boundary.
    -------------------------------------------------------------------------- */
 
-.praid-bloom {
-	-webkit-mask-image: linear-gradient(
-			to right,
-			#000,
-			transparent var(--praid-bloom-reach),
-			transparent calc(100% - var(--praid-bloom-reach)),
-			#000
-		),
-		linear-gradient(
-			to bottom,
-			#000,
-			transparent var(--praid-bloom-reach),
-			transparent calc(100% - var(--praid-bloom-reach)),
-			#000
-		);
-	mask-image: linear-gradient(
-			to right,
-			#000,
-			transparent var(--praid-bloom-reach),
-			transparent calc(100% - var(--praid-bloom-reach)),
-			#000
-		),
-		linear-gradient(
-			to bottom,
-			#000,
-			transparent var(--praid-bloom-reach),
-			transparent calc(100% - var(--praid-bloom-reach)),
-			#000
-		);
-	-webkit-mask-composite: source-over;
-	mask-composite: add;
-
+.praid-bleed {
+	overflow: hidden;
+	-webkit-mask-image: radial-gradient(
+		ellipse farthest-side at 50% 50%,
+		transparent 0%,
+		transparent var(--praid-inner),
+		#000 100%
+	);
+	mask-image: radial-gradient(
+		ellipse farthest-side at 50% 50%,
+		transparent 0%,
+		transparent var(--praid-inner),
+		#000 100%
+	);
+	/* Capped deliberately. --praid-level already rises with speed, so the
+	   ceiling here is what keeps the deepest seep readable to work through —
+	   past roughly 0.45 the screen blend starts eating text contrast. */
 	opacity: calc(var(--praid-level) * 0.42);
-	animation: praid-spin var(--praid-speed) linear infinite;
+	transition: opacity 700ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-body.theme-dark .praid-bloom {
+/* Screen on dark grounds so the colour reads as light in the room rather than
+   paint over the top; multiply on light grounds so it stains instead of
+   washing out. Both are what "bleeding into the background" actually needs. */
+body.theme-dark .praid-bleed {
 	mix-blend-mode: screen;
 }
 
-/* --- the hairline ---------------------------------------------------------
-   Classic gradient-border: paint the full rect, then mask away everything
-   inside the padding box. Counter-rotating against the bloom keeps the two
-   from locking into a single visible wheel.
+body.theme-light .praid-bleed {
+	mix-blend-mode: multiply;
+}
+
+/* --- the oil film ---------------------------------------------------------
+   Two conic sweeps struck from different origins and blended, then blurred
+   past the point where either is individually readable. What survives is the
+   interference between them — bands that swell and pinch as the two rotate
+   against each other, which is the thing that reads as oil on water.
+
+   Oversized so the rotation and drift never expose a corner.
    -------------------------------------------------------------------------- */
 
-.praid-edge {
-	padding: var(--praid-ring-width);
-	-webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
-	-webkit-mask-clip: content-box, border-box;
-	-webkit-mask-composite: xor;
-	mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
-	mask-clip: content-box, border-box;
-	mask-composite: exclude;
+.praid-slick {
+	position: absolute;
+	inset: -35%;
+	background:
+		/* pearlescent highlights, screened over the film */
+		radial-gradient(45% 60% at 22% 26%, rgba(255, 255, 255, 0.16), transparent 68%),
+		radial-gradient(40% 52% at 78% 74%, rgba(255, 255, 255, 0.1), transparent 68%),
+		/* the two interfering sweeps */
+		conic-gradient(from calc(var(--praid-angle) * -1.7) at 70% 66%, var(--praid-stops)),
+		conic-gradient(from var(--praid-angle) at 32% 38%, var(--praid-stops));
+	background-blend-mode: screen, screen, soft-light, normal;
 
-	opacity: var(--praid-level);
-	animation: praid-spin calc(var(--praid-speed) * 1.6) linear infinite reverse;
+	/* Saturation lifts with the bleed, so going faster looks *glossier* rather
+	   than merely brighter. */
+	filter: blur(var(--praid-slick-blur))
+		saturate(calc(1.1 + var(--praid-bleed) * 0.35)) contrast(1.02);
+
+	animation: praid-spin calc(var(--praid-speed) * 2.4) linear infinite,
+		praid-drift 31s ease-in-out infinite alternate;
+	will-change: transform;
 }
 
 @keyframes praid-spin {
@@ -132,94 +153,51 @@ body.theme-dark .praid-bloom {
 	}
 }
 
-/* --- states ---------------------------------------------------------------
-   A pulse is not just "brighter": it also spins up and widens the bloom, which
-   is what makes it read as a burst rather than a dimmer being turned.
+/* Slow, off-centre wander. Paired with the rotation it stops the film from
+   ever repeating a recognisable position. */
+@keyframes praid-drift {
+	from {
+		transform: translate3d(-3%, 2%, 0) scale(1.05);
+	}
+	to {
+		transform: translate3d(4%, -3%, 0) scale(1.14);
+	}
+}
+
+/* --- the hairline ---------------------------------------------------------
+   Classic gradient-border: paint the full rect, then mask away everything
+   inside the padding box. Counter-rotating against the film underneath.
    -------------------------------------------------------------------------- */
 
-.praid-frame.praid-pulsing .praid-layer {
-	animation-duration: calc(var(--praid-speed) / 6);
-}
+.praid-edge {
+	padding: var(--praid-ring-width);
+	background: conic-gradient(from var(--praid-angle), var(--praid-stops));
+	-webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+	-webkit-mask-clip: content-box, border-box;
+	-webkit-mask-composite: xor;
+	mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+	mask-clip: content-box, border-box;
+	mask-composite: exclude;
 
-.praid-frame.praid-pulsing .praid-edge {
-	animation-duration: calc(var(--praid-speed) / 4);
-}
-
-.praid-frame.praid-pulsing .praid-bloom {
-	opacity: calc(var(--praid-level) * 0.7);
-}
-
-/* --- typing streak --------------------------------------------------------
-   Applied while measured speed is above the threshold, and removed the moment
-   it drops — so the throb runs for exactly as long as the streak does.
-
-   The period comes from JS as one of four fixed values rather than a
-   continuous function of speed: animation-duration does not interpolate, so a
-   smoothly-varying tempo restarts the cycle on every change and visibly
-   stutters. Discrete gears read as the effect shifting up, which is the thing
-   it is trying to say anyway.
-   -------------------------------------------------------------------------- */
-
-.praid-frame.praid-streaking .praid-bloom {
-	animation: praid-spin var(--praid-speed) linear infinite,
-		praid-throb var(--praid-throb-period, 1.15s) ease-in-out infinite;
-}
-
-.praid-frame.praid-streaking .praid-edge {
-	animation: praid-spin calc(var(--praid-speed) * 1.6) linear infinite reverse,
-		praid-throb-edge var(--praid-throb-period, 1.15s) ease-in-out infinite;
-}
-
-/* Asymmetric on purpose — a fast attack and a slower fall reads as a pulse.
-   An even sine reads as breathing, which is the sustained state's job. */
-@keyframes praid-throb {
-	0%,
-	100% {
-		opacity: calc(var(--praid-level) * 0.26);
-	}
-	38% {
-		opacity: calc(var(--praid-level) * 0.72);
-	}
-}
-
-@keyframes praid-throb-edge {
-	0%,
-	100% {
-		opacity: calc(var(--praid-level) * 0.6);
-	}
-	38% {
-		opacity: var(--praid-level);
-	}
-}
-
-/* Sustained mode breathes, so a long-running state never looks frozen. */
-.praid-frame.praid-sustained .praid-bloom {
-	animation: praid-spin var(--praid-speed) linear infinite,
-		praid-breathe 3.2s ease-in-out infinite;
-}
-
-@keyframes praid-breathe {
-	0%,
-	100% {
-		opacity: calc(var(--praid-level) * 0.3);
-	}
-	50% {
-		opacity: calc(var(--praid-level) * 0.6);
-	}
+	opacity: calc(var(--praid-level) * (0.8 + var(--praid-bleed) * 0.2));
+	transition: opacity 700ms cubic-bezier(0.33, 1, 0.68, 1);
+	animation: praid-spin calc(var(--praid-speed) * 1.6) linear infinite reverse;
 }
 
 /* --- reduced motion -------------------------------------------------------
-   Hold the gradient still, but keep the colour. The glow still brightens and
-   dims in response to what you do; it just does not rotate.
+   Hold the film still, but keep the seep. The bleed is a transition rather
+   than an animation, so it survives on its own — the effect still says how
+   fast you are going, it just stops wandering while it does.
    -------------------------------------------------------------------------- */
 
-.praid-frame.praid-still .praid-layer {
+.praid-frame.praid-still .praid-slick,
+.praid-frame.praid-still .praid-edge {
 	animation: none !important;
 }
 
 /* --- words-per-minute readout ---------------------------------------------
-   Sits in the status bar. Tabular figures so the number does not jitter the
-   items beside it as digits change eight times a second.
+   Tabular figures so the number does not jitter the items beside it as digits
+   change several times a second.
    -------------------------------------------------------------------------- */
 
 .status-bar-item.praid-wpm {

@@ -51,10 +51,33 @@ const MAX_BURST_CHARS = 12;
     does not chatter when you hover right on it. */
 const STREAK_EXIT_RATIO = 0.85;
 
-/** Throb periods, slowest to fastest. Quantised on purpose: animation-duration
-    cannot be interpolated, so a continuously-varying tempo visibly stutters
-    every time it changes. Four discrete gears read as deliberate instead. */
-const TEMPO_STEPS = [1.15, 0.92, 0.72, 0.55];
+/* --- how the effect eases ---------------------------------------------------
+   Everything visible is driven by one number, `bleed` (0..1), eased toward its
+   target a little on every tick. These are the per-tick coefficients of that
+   filter; at RATE_TICK_MS the time constant is roughly tick / alpha.
+
+   Nothing oscillates. Speed is expressed as how far the colour has spread, not
+   as anything blinking: a large area flickering at a couple of hertz is a real
+   photosensitivity hazard, and the effect reads better as liquid anyway.
+   -------------------------------------------------------------------------- */
+
+/** ~2.2s to settle. Colour arrives at the pace of something spreading. */
+const BLEED_RISE = 0.055;
+
+/** ~3.4s. It recedes slower than it advances — a stain drying, not a light
+    switching off. Slowest part of the whole effect, deliberately. */
+const BLEED_FALL = 0.035;
+
+/** A commanded pulse should feel like an event, so it arrives in ~0.5s. */
+const SURGE_RISE = 0.22;
+
+/** How far a pulse and a sustained hold push the bleed. */
+const SURGE_DEPTH = 0.85;
+const SUSTAIN_DEPTH = 0.7;
+
+/** Crossing the threshold lands here rather than at 0, so a streak beginning
+    is visible immediately instead of fading up from nothing. */
+const STREAK_FLOOR = 0.3;
 
 const DEFAULTS = {
 	enabled: true,
@@ -81,7 +104,7 @@ const DEFAULTS = {
 	streakThreshold: 80, // wpm at which the throb starts
 	streakSpan: 60, // wpm above the threshold that counts as "flat out"
 	streakBleed: true, // let colour seep inward as you speed up
-	bleedMax: 32, // how deep, in %, at flat out
+	bleedMax: 40, // how far in, in % of the window, at flat out
 	showWpm: true,
 	pulseOnFileOpen: false,
 	respectReducedMotion: true,
@@ -166,15 +189,15 @@ class ParaRaidPlugin extends Plugin {
 		await this.loadSettings();
 
 		this.frame = null;
-		this.decayTimer = null;
-		this.pulseTimer = null;
-		this.sustained = false; // hold at full until told otherwise
+		this.sustained = false; // hold lit until told otherwise
 		this.rafHandle = null;
 
 		this.rate = new TypingRate();
 		this.wpm = 0;
-		this.streaking = false;
-		this.tempoStep = -1;
+		this.bleed = 0; // the eased 0..1 that drives everything visible
+		this.streaking = false; // only for hysteresis on the threshold
+		this.surgeUntil = 0;
+		this.nudgeUntil = 0;
 		this.shownWpm = null;
 		this.lastEditor = null;
 
@@ -187,9 +210,7 @@ class ParaRaidPlugin extends Plugin {
 		this.registerReactions();
 		this.registerCommands();
 
-		this.registerInterval(
-			window.setInterval(() => this.tickRate(), RATE_TICK_MS)
-		);
+		this.registerInterval(window.setInterval(() => this.tick(), RATE_TICK_MS));
 
 		this.addSettingTab(new ParaRaidSettingTab(this.app, this));
 
@@ -209,8 +230,6 @@ class ParaRaidPlugin extends Plugin {
 	onunload() {
 		window.removeEventListener("para-raid", this.onExternal);
 		this.motionQuery.removeEventListener("change", this.onMotionChange);
-		window.clearTimeout(this.decayTimer);
-		window.clearTimeout(this.pulseTimer);
 		if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
 		if (this.paneObserver) this.paneObserver.disconnect();
 		this.rate.reset();
@@ -232,10 +251,8 @@ class ParaRaidPlugin extends Plugin {
 
 	/* ----------------------------------------------------------------------
 	   DOM
-	   Two stacked layers: a soft bloom masked to fade inward from the edges,
-	   and a crisp hairline masked with the padding-box XOR. Separating them
-	   means each can rotate at its own speed, which is what stops the colour
-	   from looking like a wheel.
+	   An oil film under a mask that decides how far inward it reaches, plus a
+	   crisp hairline over the top. See styles.css for how each is drawn.
 	   ---------------------------------------------------------------------- */
 
 	build() {
@@ -243,7 +260,10 @@ class ParaRaidPlugin extends Plugin {
 		this.frame.addClass("praid-frame");
 		this.frame.setAttribute("aria-hidden", "true");
 
-		this.bloom = this.frame.createDiv({ cls: "praid-layer praid-bloom" });
+		// .praid-bleed carries the mask that decides how far in the colour
+		// reaches; .praid-slick is the film it reveals.
+		this.bleedEl = this.frame.createDiv({ cls: "praid-layer praid-bleed" });
+		this.slick = this.bleedEl.createDiv({ cls: "praid-slick" });
 		this.edge = this.frame.createDiv({ cls: "praid-layer praid-edge" });
 
 		document.body.appendChild(this.frame);
@@ -292,7 +312,6 @@ class ParaRaidPlugin extends Plugin {
 		root.style.setProperty("--praid-ring-width", `${s.ringWidth}px`);
 		root.style.setProperty("--praid-radius", `${s.radius}px`);
 		root.style.setProperty("--praid-speed", `${s.speed}s`);
-		this.resetBleed();
 
 		const still = s.respectReducedMotion && this.motionQuery.matches;
 		root.toggleClass("praid-still", still);
@@ -304,27 +323,37 @@ class ParaRaidPlugin extends Plugin {
 		if (s.scope === "pane") this.watchPane();
 		else this.unwatchPane();
 
-		if (s.typingMode !== "streak") this.endStreak();
+		if (s.typingMode !== "streak") this.streaking = false;
 		if (this.wpmEl) this.wpmEl.toggleClass("praid-hidden", !s.showWpm);
 		this.shownWpm = null;
 
-		this.setLevel(this.sustained ? s.activeLevel : s.idleLevel);
+		this.paint();
 	}
 
-	setLevel(level) {
-		if (!this.frame) return;
-		const clamped = Math.max(0, Math.min(1, level));
-		this.frame.style.setProperty("--praid-level", String(clamped));
-	}
+	/* ----------------------------------------------------------------------
+	   One number in, three custom properties out.
 
-	/** Return the bleed to its resting depth. The CSS transition on the
-	    registered --praid-bloom-reach property eases it back on its own. */
-	resetBleed() {
+	   `bleed` is 0 at rest and 1 flat out. Brightness, how far the mask lets
+	   the film reach, and the film's own saturation all come off it, so there
+	   is exactly one thing to ease and nothing can drift out of step.
+	   ---------------------------------------------------------------------- */
+
+	paint() {
 		if (!this.frame) return;
-		this.frame.style.setProperty(
-			"--praid-bloom-reach",
-			`${this.settings.bloomReach}%`
-		);
+		const s = this.settings;
+		const b = this.bleed;
+
+		// The mask is written as the radius of its transparent core, so a
+		// *smaller* number means the colour has reached further in.
+		const rest = 100 - s.bloomReach;
+		const full = 100 - (s.streakBleed ? s.bleedMax : s.bloomReach);
+		const inner = rest + (full - rest) * b;
+
+		const level = s.idleLevel + (s.activeLevel - s.idleLevel) * b;
+
+		this.frame.style.setProperty("--praid-bleed", b.toFixed(3));
+		this.frame.style.setProperty("--praid-inner", `${inner.toFixed(2)}%`);
+		this.frame.style.setProperty("--praid-level", level.toFixed(3));
 	}
 
 	/* ----------------------------------------------------------------------
@@ -359,73 +388,72 @@ class ParaRaidPlugin extends Plugin {
 		if (this.settings.typingMode === "nudge") this.nudge();
 	}
 
-	/** Runs on a fixed interval so the rate keeps falling after you stop —
-	    an event-driven meter would freeze at your last reading forever. */
-	tickRate() {
+	/* ----------------------------------------------------------------------
+	   The tick
+
+	   Runs on a fixed interval whether or not anything happened, because both
+	   halves of the effect need time to pass: the rate meter decays as its
+	   samples age out, and the bleed eases toward wherever the meter left it.
+	   An event-driven version would freeze at your last keystroke forever.
+	   ---------------------------------------------------------------------- */
+
+	tick() {
 		if (!this.frame) return;
+		const s = this.settings;
+		const now = Date.now();
 
-		const streakMode =
-			this.settings.enabled && this.settings.typingMode === "streak";
-		if (!streakMode && !this.settings.showWpm) return;
+		if (s.showWpm || s.typingMode === "streak") {
+			this.wpm = this.rate.wpm(now);
+			this.renderWpm();
+		}
 
-		this.wpm = this.rate.wpm(Date.now());
-		this.renderWpm();
-		if (!streakMode) return;
+		// Whatever wants the glow deepest, wins.
+		let target = 0;
+		if (s.enabled) {
+			if (s.typingMode === "streak") target = this.streakTarget();
+			if (s.typingMode === "nudge" && now < this.nudgeUntil) {
+				target = Math.max(target, STREAK_FLOOR);
+			}
+			if (this.sustained) target = Math.max(target, SUSTAIN_DEPTH);
+			if (now < this.surgeUntil) target = Math.max(target, SURGE_DEPTH);
+		}
 
+		const rising = target > this.bleed;
+		const alpha =
+			now < this.surgeUntil && rising
+				? SURGE_RISE
+				: rising
+					? BLEED_RISE
+					: BLEED_FALL;
+
+		const next = this.bleed + (target - this.bleed) * alpha;
+		// Settle exactly, or the filter chases the last thousandth forever and
+		// keeps writing to the DOM eight times a second while nothing happens.
+		this.bleed = Math.abs(target - next) < 0.001 ? target : next;
+
+		this.paint();
+	}
+
+	/** How deep the current typing speed wants the colour, 0..1.
+	    Hysteresis on the way out, so hovering on the threshold does not
+	    switch the effect on and off. */
+	streakTarget() {
 		const s = this.settings;
 		const enter = s.streakThreshold;
 		const exit = enter * STREAK_EXIT_RATIO;
-		const streaking = this.streaking ? this.wpm >= exit : this.wpm >= enter;
 
-		if (streaking !== this.streaking) {
-			this.streaking = streaking;
-			this.frame.toggleClass("praid-streaking", streaking);
-		}
+		this.streaking = this.streaking ? this.wpm >= exit : this.wpm >= enter;
+		if (!this.streaking) return 0;
 
-		if (!streaking) {
-			this.endStreak();
-			return;
-		}
-
-		// 0 at the threshold, 1 at flat out. Everything below is driven off it.
-		const t = Math.max(
-			0,
-			Math.min(1, (this.wpm - enter) / Math.max(1, s.streakSpan))
-		);
-
-		// Brightness starts most of the way up the moment the streak begins,
-		// so crossing the threshold registers as an event rather than a fade.
-		this.setLevel(s.idleLevel + (s.activeLevel - s.idleLevel) * (0.6 + 0.4 * t));
-
-		if (s.streakBleed) {
-			const reach = s.bloomReach + (s.bleedMax - s.bloomReach) * t;
-			this.frame.style.setProperty("--praid-bloom-reach", `${reach}%`);
-		}
-
-		this.setTempo(Math.min(TEMPO_STEPS.length - 1, Math.floor(t * TEMPO_STEPS.length)));
-	}
-
-	endStreak() {
-		if (!this.frame) return;
-		this.streaking = false;
-		this.frame.removeClass("praid-streaking");
-		this.setTempo(-1);
-		this.resetBleed();
-		this.settle();
-	}
-
-	/** Quantised — see TEMPO_STEPS. */
-	setTempo(step) {
-		if (step === this.tempoStep) return;
-		this.tempoStep = step;
-		if (step < 0) this.frame.style.removeProperty("--praid-throb-period");
-		else this.frame.style.setProperty("--praid-throb-period", `${TEMPO_STEPS[step]}s`);
+		const over = (this.wpm - enter) / Math.max(1, s.streakSpan);
+		const t = Math.max(0, Math.min(1, over));
+		return STREAK_FLOOR + (1 - STREAK_FLOOR) * t;
 	}
 
 	renderWpm() {
 		if (!this.wpmEl || !this.settings.showWpm) return;
 		const value = this.wpm >= 1 ? Math.round(this.wpm) : 0;
-		if (value === this.shownWpm) return; // 8 ticks a second; only touch the DOM on change
+		if (value === this.shownWpm) return; // only touch the DOM on a change
 		this.shownWpm = value;
 		this.wpmEl.setText(value ? `${value} wpm` : "");
 	}
@@ -434,41 +462,22 @@ class ParaRaidPlugin extends Plugin {
 	   Other behaviour
 	   ---------------------------------------------------------------------- */
 
-	/** Flare to full, then settle back to idle. */
+	/** One wave of colour washes in and recedes. Held for `ms`, then released
+	    to the ordinary fall — so it leaves the way a stain does, not the way a
+	    light does. */
 	pulse(ms) {
 		if (!this.settings.enabled) return;
-		const duration = typeof ms === "number" && ms > 0 ? ms : 900;
-		window.clearTimeout(this.pulseTimer);
-		this.frame.addClass("praid-pulsing");
-		this.setLevel(1);
-		this.pulseTimer = window.setTimeout(() => {
-			this.frame.removeClass("praid-pulsing");
-			this.settle();
-		}, duration);
+		this.surgeUntil = Date.now() + (typeof ms === "number" && ms > 0 ? ms : 900);
 	}
 
-	/** Hold at working intensity — for "the model is thinking" style states. */
+	/** Hold lit — for "the model is thinking" style states. */
 	setSustained(on) {
 		this.sustained = !!on;
-		this.frame.toggleClass("praid-sustained", this.sustained);
-		this.settle();
 	}
 
-	/** Brief lift while the user is typing, decaying once they stop. */
+	/** A gentle swell while typing, receding once you stop. */
 	nudge() {
-		this.setLevel(this.settings.activeLevel);
-		window.clearTimeout(this.decayTimer);
-		this.decayTimer = window.setTimeout(
-			() => this.settle(),
-			this.settings.typingDecay
-		);
-	}
-
-	/** Return to whatever the resting level currently is. */
-	settle() {
-		this.setLevel(
-			this.sustained ? this.settings.activeLevel : this.settings.idleLevel
-		);
+		this.nudgeUntil = Date.now() + this.settings.typingDecay;
 	}
 
 	registerReactions() {
@@ -679,12 +688,12 @@ class ParaRaidSettingTab extends PluginSettingTab {
 		this.slider(containerEl, "Ring thickness", "ringWidth", 0, 8, 0.5, "In pixels.");
 		this.slider(
 			containerEl,
-			"Resting bleed",
+			"Resting reach",
 			"bloomReach",
 			2,
 			40,
 			1,
-			"How far colour reaches inward from the edge when nothing is happening, as a percentage."
+			"How far colour reaches in from the edge when nothing is happening, as a percentage of the window."
 		);
 		this.slider(containerEl, "Corner radius", "radius", 0, 32, 1, "In pixels.");
 
@@ -701,13 +710,13 @@ class ParaRaidSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("React to typing")
 			.setDesc(
-				"Streak mode measures your speed and throbs while you are above the threshold, " +
-					"stopping when you stop. It counts the document's length, never your keystrokes."
+				"Streak mode measures your speed and lets colour seep further in the faster you go, " +
+					"receding when you stop. It counts the document's length, never your keystrokes."
 			)
 			.addDropdown((d) => {
 				d.addOption("off", "Don't react");
-				d.addOption("nudge", "Brighten while typing");
-				d.addOption("streak", "Throb above a speed");
+				d.addOption("nudge", "Swell gently while typing");
+				d.addOption("streak", "Seep inward with speed");
 				d.setValue(s.typingMode).onChange(async (v) => {
 					s.typingMode = v;
 					await save();
@@ -735,7 +744,7 @@ class ParaRaidSettingTab extends PluginSettingTab {
 				20,
 				200,
 				5,
-				"Words per minute at which the throb starts. Turn on the readout below to find yours."
+				"Words per minute at which the colour starts spreading. Turn on the readout below to find yours."
 			);
 			this.slider(
 				containerEl,
@@ -750,8 +759,8 @@ class ParaRaidSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setName("Bleed colour inward with speed")
 				.setDesc(
-					"Let the colour seep further toward the middle of the screen the faster you go. " +
-						"Turn this off to keep the throb but hold the edge where it is."
+					"Let the colour spread toward the middle of the screen the faster you go. " +
+						"Turn this off to keep the brightening but hold the edge where it is."
 				)
 				.addToggle((t) =>
 					t.setValue(s.streakBleed).onChange(async (v) => {
@@ -766,10 +775,10 @@ class ParaRaidSettingTab extends PluginSettingTab {
 					containerEl,
 					"Maximum bleed",
 					"bleedMax",
-					12,
-					50,
+					15,
+					80,
 					1,
-					"How far inward the colour reaches at flat out, as a percentage of the window."
+					"How far in the colour reaches at flat out, as a percentage of the window. Past 50 it crosses the middle."
 				);
 			}
 		}
@@ -799,8 +808,8 @@ class ParaRaidSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Respect reduced motion")
 			.setDesc(
-				"When your OS asks for reduced motion, hold the gradient still instead of rotating " +
-					"or throbbing. Brightness and bleed still respond."
+				"When your OS asks for reduced motion, hold the film still instead of letting it " +
+					"turn and wander. The seep itself still responds — it is a slow fade, not motion."
 			)
 			.addToggle((t) =>
 				t.setValue(s.respectReducedMotion).onChange(async (v) => {

@@ -19,8 +19,9 @@ There is no build step. `main.js` is hand-written CommonJS — edit it, run
 
 ## What it adds over the theme's CSS-only ring
 
-- **Throbs while you are on a typing streak.** Measures your speed and pulses
-  continuously above a threshold you pick, stopping when you stop.
+- **Bleeds colour inward as you type faster.** Measures your speed and lets an
+  iridescent film seep in from the edges above a threshold you pick, receding
+  when you stop.
 - **Pulses.** On a hotkey, on note open, or from any other plugin.
 - **Sustained mode.** Holds lit and *breathes* — for long-running states where
   a static glow would look frozen.
@@ -30,29 +31,52 @@ There is no build step. `main.js` is hand-written CommonJS — edit it, run
 
 ## Typing streaks
 
-Set **Typing → React to typing** to *Throb above a speed*, pick a threshold, and
-the ring pulses for exactly as long as you hold that pace. Cross the line and it
-starts; drop below and it stops. There is no timer to wait out — the meter
-decays on its own the moment you stop feeding it.
+Set **Typing → React to typing** to *Seep inward with speed*, pick a threshold,
+and colour spreads in from the edges for as long as you hold that pace. Stop,
+and it drains back out. There is no timer to wait out — the meter decays on its
+own the moment you stop feeding it.
 
-Two things scale with how far above the threshold you are:
+What actually happens as you go faster:
 
-- **Tempo.** The pulse gets faster, in four discrete gears. Discrete on purpose:
-  `animation-duration` cannot be interpolated, so a tempo that varied smoothly
-  would restart the cycle on every change and visibly stutter. Four gears read
-  as the effect shifting up.
-- **Bleed.** The colour seeps further in from the edges toward the middle of the
-  screen. **Bleed colour inward with speed** turns this off on its own — you
-  keep the throb, the edge just stays where it is.
+- **The film reaches further in.** A radial mask, transparent in the middle and
+  opaque at the edges, has its transparent core pulled toward the centre. At
+  rest it is a thin rim; flat out it crosses well past halfway.
+- **It gets glossier.** Saturation lifts with the same value, so speed reads as
+  a richer film rather than merely a brighter one.
 
-*Speed range* sets what counts as flat out: with a threshold of 80 and a range
-of 60, you hit maximum tempo and bleed at 140 wpm.
+**Bleed colour inward with speed** turns the spreading off on its own — you keep
+the brightening, the edge just stays where it is. *Speed range* sets what counts
+as flat out: threshold 80 with a range of 60 means the film is fully spread at
+140 wpm.
 
 Turn on **Show words per minute** to get a live readout in the status bar. Type
 normally for a minute, see what you actually run at, and set the threshold just
-above it — that way the effect means "you are going well", not "you are typing".
+above it — so the effect means "you are going well", not "you are typing".
 
-### It does not read what you type
+### Nothing blinks
+
+This matters more than the aesthetics: **no part of this plugin oscillates
+opacity.** A large area of screen flickering at one or two hertz is a genuine
+photosensitivity hazard, and it is also just unpleasant to work under. Speed is
+expressed as *how far the colour has spread*, never as anything flashing.
+
+Everything visible is derived from a single number, `bleed`, eased toward its
+target a little on each tick — roughly 2.2 seconds to spread and 3.4 to drain,
+so it always arrives at the pace of liquid rather than a switch. Even a
+commanded pulse is one wave washing in and receding, not a flash.
+
+The film itself is two conic gradients struck from different origins, blended
+and then blurred well past the point where either is individually readable.
+What survives is the interference between them — bands that swell and pinch as
+the two rotate against each other, which is what reads as oil on water. It
+screens over dark grounds so the colour behaves like light in the room, and
+multiplies over light ones so it stains like ink.
+
+The opacity ceiling is capped at 0.42 on purpose. Past roughly 0.45 the screen
+blend starts eating text contrast, and this has to be something you can work
+underneath.
+
+### It does not read what you type### It does not read what you type
 
 The meter watches **one integer: the document's length**, read from CodeMirror
 on each edit and differenced against the last reading. Five characters make a
@@ -83,8 +107,8 @@ node plugin/rate.test.js
 | Command | Does |
 | --- | --- |
 | Toggle the glow | On / off |
-| Pulse once | One burst |
-| Toggle sustained resonance | Hold lit until toggled back |
+| Pulse once | One wave washes in and recedes |
+| Toggle sustained resonance | Hold the film spread until toggled back |
 | Toggle the words-per-minute readout | Show/hide the status bar meter |
 
 Bind them under **Settings → Hotkeys**.
@@ -123,23 +147,25 @@ Spearhead, Siri, Ice, Gold, Ember, or a custom comma-separated list.
 
 Two absolutely-positioned layers sharing one conic gradient:
 
-- **Bloom** — masked by the *union* of a horizontal and a vertical edge-fade.
-  A union has no inner boundary anywhere, which is the whole difference between
-  something that reads as a glow and something that reads as a border.
-- **Edge** — the same gradient masked to a hairline via the padding-box /
-  content-box XOR, counter-rotating against the bloom.
+- **Bleed** — a radial mask whose transparent core is dragged toward the centre
+  as you speed up, revealing the oil film beneath it. This layer is the only
+  thing that moves in response to you.
+- **Edge** — a conic gradient masked to a hairline via the padding-box /
+  content-box XOR, counter-rotating against the film.
 
-Everything visible scales off one inherited `--praid-level` (0–1) with a single
-CSS transition, so typing nudges, pulses, and settling all ease the same way
-without any JS animation loop.
+Everything visible scales off one smoothed `--praid-bleed` (0–1), so streaks,
+pulses, sustained holds and settling all ease through the same path and nothing
+can drift out of step.
 
-Reduced motion holds the gradient still but keeps the brightness and bleed
-response — it still tells you things, it just does not spin or throb.
+Reduced motion holds the film still — no turning, no wandering — but keeps the
+seep, which is a slow fade rather than motion. The effect still tells you how
+fast you are going.
 
-The bleed depth is a **registered** custom property (`@property --praid-bloom-reach`,
-declared as a `<percentage>`). That registration is what makes it animatable: an
-unregistered custom property is an opaque token stream and can only jump between
-values, so without it the colour would snap inward in steps instead of seeping.
+The mask radius and the bleed value are **registered** custom properties
+(`@property`, typed as `<percentage>` and `<number>`). That registration is what
+makes them animatable: an unregistered custom property is an opaque token stream
+and can only jump between values, so without it the colour would snap inward in
+steps instead of seeping.
 
 ## Notes
 

@@ -188,18 +188,18 @@
 			placeholder="Type in here to drive it."></textarea>
 		<div class="pv-meter">
 			<span class="pv-wpm" id="wpmOut">0</span><span class="pv-wpm-unit">wpm</span>
-			<span class="pv-state" id="streakOut">below threshold</span>
+			<span class="pv-state" id="streakOut">at rest</span>
 		</div>
 		<label class="pv-field"><span>Threshold</span><input type="range" id="rThreshold" min="20" max="200" step="5" value="80"></label>
 		<div class="pv-row">
 			<button class="pv-btn is-on" id="btnBleed">Bleed inward</button>
 		</div>
-		<label class="pv-field"><span>Maximum bleed</span><input type="range" id="rBleedMax" min="12" max="50" step="1" value="32"></label>
+		<label class="pv-field"><span>Maximum bleed</span><input type="range" id="rBleedMax" min="15" max="80" step="1" value="40"></label>
 
 		<div class="pv-sep">Tuning</div>
 		<label class="pv-field"><span>Ring brightness</span><input type="range" id="rOpacity" min="0" max="1" step="0.05" value="0.5"></label>
 		<label class="pv-field"><span>Ring thickness</span><input type="range" id="rWidth" min="0" max="8" step="0.5" value="1.5"></label>
-		<label class="pv-field"><span>Bloom reach</span><input type="range" id="rBloom" min="2" max="40" step="1" value="11"></label>
+		<label class="pv-field"><span>Resting reach</span><input type="range" id="rBloom" min="2" max="40" step="1" value="11"></label>
 		<label class="pv-field"><span>Rotation period</span><input type="range" id="rSpeed" min="4" max="120" step="1" value="24"></label>
 		<label class="pv-field"><span>Plate veil</span><input type="range" id="rVeil" min="0" max="0.95" step="0.05" value="0.55"></label>
 
@@ -231,14 +231,15 @@
 	   -------------------------------------------------------------------- */
 
 	var frame = null;
-	var pulseTimer = null;
 
 	function buildFrame() {
 		if (frame) return;
 		frame = document.createElement("div");
 		frame.className = "praid-frame";
 		frame.setAttribute("aria-hidden", "true");
-		frame.appendChild(Object.assign(document.createElement("div"), { className: "praid-layer praid-bloom" }));
+		var bleed = Object.assign(document.createElement("div"), { className: "praid-layer praid-bleed" });
+		bleed.appendChild(Object.assign(document.createElement("div"), { className: "praid-slick" }));
+		frame.appendChild(bleed);
 		frame.appendChild(Object.assign(document.createElement("div"), { className: "praid-layer praid-edge" }));
 		frame.style.setProperty("--praid-level", "0.4");
 		body.appendChild(frame);
@@ -265,9 +266,7 @@
 		stops.push(stops[0]);
 		frame.style.setProperty("--praid-stops", stops.join(", "));
 		frame.style.setProperty("--praid-ring-width", get("--iri-ring-width", "1.5px"));
-		frame.style.setProperty("--praid-bloom-reach", get("--iri-bloom-reach", "11%"));
 		frame.style.setProperty("--praid-speed", get("--iri-ring-speed", "24s"));
-		frame.style.setProperty("--praid-level", get("--iri-ring-opacity", "0.4"));
 	}
 
 	function get(name, fallback) {
@@ -292,20 +291,13 @@
 
 	document.getElementById("btnPulse").onclick = function () {
 		setSource("plugin");
-		clearTimeout(pulseTimer);
-		frame.classList.add("praid-pulsing");
-		frame.style.setProperty("--praid-level", "1");
-		pulseTimer = setTimeout(function () {
-			frame.classList.remove("praid-pulsing");
-			frame.style.setProperty("--praid-level", get("--iri-ring-opacity", "0.4"));
-		}, 1100);
+		surgeUntil = Date.now() + 1100;
 	};
 
 	document.getElementById("btnSustain").onclick = function () {
 		setSource("plugin");
-		var on = frame.classList.toggle("praid-sustained");
-		this.classList.toggle("is-on", on);
-		frame.style.setProperty("--praid-level", on ? "1" : get("--iri-ring-opacity", "0.4"));
+		sustained = !sustained;
+		this.classList.toggle("is-on", sustained);
 	};
 
 	/* --- appearance ------------------------------------------------------ */
@@ -342,23 +334,33 @@
 	});
 
 	/* --- typing streak ---------------------------------------------------
-	   MIRRORS TypingRate and tickRate() in ../plugin/main.js — that file is the
+	   MIRRORS TypingRate and tick() in ../plugin/main.js — that file is the
 	   source of truth and is unit-tested in ../plugin/rate.test.js. This copy
 	   exists because a page opened over file:// cannot load main.js (it starts
-	   with require("obsidian")). Keep the four constants below in step with it.
+	   with require("obsidian")). Keep the constants below in step with it.
+
+	   Note what is absent: nothing here oscillates. Speed shows up as how far
+	   the colour has spread, never as anything blinking.
 	   -------------------------------------------------------------------- */
 
 	var CHARS_PER_WORD = 5;
 	var RATE_WINDOW_MS = 4000;
 	var MAX_BURST_CHARS = 12;
 	var STREAK_EXIT_RATIO = 0.85;
-	var TEMPO_STEPS = [1.15, 0.92, 0.72, 0.55];
+	var BLEED_RISE = 0.055;
+	var BLEED_FALL = 0.035;
+	var SURGE_RISE = 0.22;
+	var SURGE_DEPTH = 0.85;
+	var SUSTAIN_DEPTH = 0.7;
+	var STREAK_FLOOR = 0.3;
 
 	var samples = [];
 	var lastLength = null;
 	var streaking = false;
-	var tempoStep = -1;
 	var bleedOn = true;
+	var bleed = 0;
+	var sustained = false;
+	var surgeUntil = 0;
 
 	var typeBox = document.getElementById("typeBox");
 	var wpmOut = document.getElementById("wpmOut");
@@ -386,17 +388,11 @@
 		observe(this.value.length);
 	});
 
-	function setTempo(step) {
-		if (step === tempoStep || !frame) return;
-		tempoStep = step;
-		if (step < 0) frame.style.removeProperty("--praid-throb-period");
-		else frame.style.setProperty("--praid-throb-period", TEMPO_STEPS[step] + "s");
-	}
-
 	function num(id) { return parseFloat(document.getElementById(id).value); }
 
 	setInterval(function () {
-		var wpm = currentWpm(Date.now());
+		var now = Date.now();
+		var wpm = currentWpm(now);
 		wpmOut.textContent = wpm >= 1 ? Math.round(wpm) : 0;
 		if (!frame) return;
 
@@ -404,26 +400,30 @@
 		var on = streaking ? wpm >= enter * STREAK_EXIT_RATIO : wpm >= enter;
 		if (on !== streaking) {
 			streaking = on;
-			frame.classList.toggle("praid-streaking", on);
-			streakOut.textContent = on ? "streaking" : "below threshold";
+			streakOut.textContent = on ? "spreading" : "at rest";
 			streakOut.classList.toggle("is-on", on);
 		}
 
-		var base = num("rBloom");
-		if (!on) {
-			setTempo(-1);
-			frame.style.setProperty("--praid-bloom-reach", base + "%");
-			frame.style.setProperty("--praid-level", get("--iri-ring-opacity", "0.4"));
-			return;
+		var target = 0;
+		if (on) {
+			var t = Math.max(0, Math.min(1, (wpm - enter) / 60));
+			target = STREAK_FLOOR + (1 - STREAK_FLOOR) * t;
 		}
+		if (sustained) target = Math.max(target, SUSTAIN_DEPTH);
+		if (now < surgeUntil) target = Math.max(target, SURGE_DEPTH);
 
-		var t = Math.max(0, Math.min(1, (wpm - enter) / 60));
+		var rising = target > bleed;
+		var alpha = (now < surgeUntil && rising) ? SURGE_RISE : (rising ? BLEED_RISE : BLEED_FALL);
+		var next = bleed + (target - bleed) * alpha;
+		bleed = Math.abs(target - next) < 0.001 ? target : next;
+
+		var rest = 100 - num("rBloom");
+		var full = 100 - (bleedOn ? num("rBleedMax") : num("rBloom"));
 		var idle = parseFloat(get("--iri-ring-opacity", "0.4"));
-		frame.style.setProperty("--praid-level", String(idle + (1 - idle) * (0.6 + 0.4 * t)));
-		if (bleedOn) {
-			frame.style.setProperty("--praid-bloom-reach", (base + (num("rBleedMax") - base) * t) + "%");
-		}
-		setTempo(Math.min(TEMPO_STEPS.length - 1, Math.floor(t * TEMPO_STEPS.length)));
+
+		frame.style.setProperty("--praid-bleed", bleed.toFixed(3));
+		frame.style.setProperty("--praid-inner", (rest + (full - rest) * bleed).toFixed(2) + "%");
+		frame.style.setProperty("--praid-level", (idle + (1 - idle) * bleed).toFixed(3));
 	}, 120);
 
 	document.getElementById("btnBleed").onclick = function () {
