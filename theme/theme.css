@@ -1,0 +1,1012 @@
+/* ============================================================================
+   SPEARHEAD
+   An Obsidian theme in the palette of "86 -EIGHTY SIX- Alter.2":
+   deep void navy, silver-ice, and a dimmed iridescent spectrum burning
+   behind the type.
+
+   Everything in this file is plain CSS. Animations included — a theme can
+   animate. See README.md for what needs the companion plugin instead.
+
+   Sections
+     00  Style Settings manifest
+     01  Tokens: palette + the shared iridescence contract
+     02  Obsidian variable mapping (dark / light)
+     03  Typography
+     04  Headings + the gradient plate
+     05  Brackets and corner ticks
+     06  Callouts
+     07  Editor surfaces
+     08  App chrome
+     09  The ambient ring
+     10  Motion control
+   ========================================================================== */
+
+
+/* ---------------------------------------------------------------------------
+   00  STYLE SETTINGS MANIFEST
+   Optional. If the Style Settings plugin is installed you get sliders for all
+   of this. If it is NOT installed, every default below is already baked into
+   the CSS, so nothing breaks. That is why the toggles are all phrased as
+   opt-OUT ("Plain ...", "No ...") — an absent class means the rich default.
+   -------------------------------------------------------------------------- */
+
+/* @settings
+
+name: Spearhead
+id: spearhead
+settings:
+    -
+        id: sph-info
+        title: Spearhead
+        description: "The number is the land which isn't admitted in the country."
+        type: info-text
+        markdown: false
+    -
+        id: sph-ring-head
+        title: Ambient ring
+        description: The iridescent glow around the window edge.
+        type: heading
+        level: 1
+        collapsed: true
+    -
+        id: sph-no-ring
+        title: Disable the ambient ring
+        description: Turn off the glow entirely. Also turn this on if you use the Para-RAID plugin, which draws its own.
+        type: class-toggle
+        default: false
+    -
+        id: iri-ring-opacity
+        title: Ring brightness
+        type: variable-number-slider
+        default: 0.5
+        min: 0
+        max: 1
+        step: 0.05
+        format: ""
+    -
+        id: iri-ring-width
+        title: Ring thickness
+        type: variable-number-slider
+        default: 1.5
+        min: 0
+        max: 8
+        step: 0.5
+        format: px
+    -
+        id: iri-bloom-reach
+        title: Bloom reach
+        description: How far the soft colour bleeds inward from the edge.
+        type: variable-number-slider
+        default: 11
+        min: 2
+        max: 40
+        step: 1
+        format: "%"
+    -
+        id: iri-ring-speed
+        title: Ring rotation period
+        type: variable-number-slider
+        default: 24
+        min: 4
+        max: 120
+        step: 1
+        format: s
+    -
+        id: sph-head-head
+        title: Headings
+        type: heading
+        level: 1
+        collapsed: true
+    -
+        id: sph-plain-h1
+        title: Plain H1
+        description: Drop the dimmed spectrum plate behind H1 and the note title.
+        type: class-toggle
+        default: false
+    -
+        id: sph-no-brackets
+        title: No brackets
+        description: Drop the [ bracket ] framing on H2 and H3.
+        type: class-toggle
+        default: false
+    -
+        id: iri-veil
+        title: Plate veil
+        description: How much darkness sits over the spectrum behind H1. Higher is dimmer.
+        type: variable-number-slider
+        default: 0.55
+        min: 0
+        max: 0.95
+        step: 0.05
+        format: ""
+    -
+        id: iri-plate-radius
+        title: Plate corner radius
+        type: variable-number-slider
+        default: 4
+        min: 0
+        max: 24
+        step: 1
+        format: px
+    -
+        id: sph-serif-headings
+        title: Heading font
+        type: variable-text
+        default: Georgia
+    -
+        id: sph-colour-head
+        title: Spectrum
+        type: heading
+        level: 1
+        collapsed: true
+    -
+        id: iri-rainbow-1
+        title: Spectrum stop 1
+        type: variable-color
+        format: hex
+        default: "#ff6ba8"
+    -
+        id: iri-rainbow-2
+        title: Spectrum stop 2
+        type: variable-color
+        format: hex
+        default: "#b06bff"
+    -
+        id: iri-rainbow-3
+        title: Spectrum stop 3
+        type: variable-color
+        format: hex
+        default: "#5b7cff"
+    -
+        id: iri-rainbow-4
+        title: Spectrum stop 4
+        type: variable-color
+        format: hex
+        default: "#38c8e8"
+    -
+        id: iri-rainbow-5
+        title: Spectrum stop 5
+        type: variable-color
+        format: hex
+        default: "#57e0a8"
+    -
+        id: iri-rainbow-6
+        title: Spectrum stop 6
+        type: variable-color
+        format: hex
+        default: "#d8e06a"
+    -
+        id: sph-motion-head
+        title: Motion
+        type: heading
+        level: 1
+        collapsed: true
+    -
+        id: sph-still
+        title: Hold still
+        description: Freeze every animation in the theme. Honoured automatically if your OS asks for reduced motion.
+        type: class-toggle
+        default: false
+
+*/
+
+
+/* ---------------------------------------------------------------------------
+   01  TOKENS
+   The --iri-* namespace is a deliberate public contract. The Para-RAID plugin
+   reads these same names, so re-colouring the theme re-colours the plugin.
+   -------------------------------------------------------------------------- */
+
+@property --iri-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+:root {
+    /* The spectrum, lifted off the cover: magenta through violet, blue,
+       cyan, jade, and a final acid gold. */
+    --iri-rainbow-1: #ff6ba8;
+    --iri-rainbow-2: #b06bff;
+    --iri-rainbow-3: #5b7cff;
+    --iri-rainbow-4: #38c8e8;
+    --iri-rainbow-5: #57e0a8;
+    --iri-rainbow-6: #d8e06a;
+
+    /* Reusable gradients built from the stops above. Because --iri-angle is
+       declared with inherits:false, each element that uses --iri-conic
+       substitutes its OWN angle — which is what lets two layers rotate at
+       different speeds off one definition. */
+    --iri-conic: conic-gradient(
+        from var(--iri-angle),
+        var(--iri-rainbow-1),
+        var(--iri-rainbow-2),
+        var(--iri-rainbow-3),
+        var(--iri-rainbow-4),
+        var(--iri-rainbow-5),
+        var(--iri-rainbow-6),
+        var(--iri-rainbow-1)
+    );
+    --iri-linear: linear-gradient(
+        105deg,
+        var(--iri-rainbow-1),
+        var(--iri-rainbow-2),
+        var(--iri-rainbow-3),
+        var(--iri-rainbow-4),
+        var(--iri-rainbow-5),
+        var(--iri-rainbow-6)
+    );
+
+    /* Ring geometry */
+    --iri-ring-width: 1.5px;
+    --iri-ring-opacity: 0.5;
+    --iri-ring-radius: 10px;
+    --iri-ring-speed: 24s;
+    --iri-bloom-reach: 11%;
+
+    /* Heading plate */
+    --iri-veil: 0.55;
+    --iri-plate-radius: 4px;
+
+    /* Fonts */
+    --sph-serif-headings: Georgia;
+
+    /* A four-point sparkle, used as a mask so it always paints in
+       currentColor. Same silhouette as the stars scattered on the cover. */
+    --iri-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0c.6 6.3 5.1 10.8 12 12-6.9 1.2-11.4 5.7-12 12-.6-6.3-5.1-10.8-12-12C6.9 10.8 11.4 6.3 12 0z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------------------------------------------------------------------------
+   02  OBSIDIAN VARIABLE MAPPING
+   -------------------------------------------------------------------------- */
+
+.theme-dark {
+    /* Void navy, from the starfield at the bottom of the cover. */
+    --iri-void: #070a16;
+    --iri-deep: #0b0f20;
+    --iri-panel: #10152b;
+    --iri-raise: #171d38;
+    --iri-line: #232c4d;
+    --iri-line-soft: #1a2140;
+
+    --iri-text: #dfe6f5;
+    --iri-dim: #97a3c6;
+    --iri-faint: #5d6790;
+    --iri-ice: #9fd8f2;
+    --iri-gold: #e2c377;
+
+    --background-primary: var(--iri-deep);
+    --background-primary-alt: var(--iri-void);
+    --background-secondary: var(--iri-void);
+    --background-secondary-alt: #05070f;
+    --background-modifier-border: var(--iri-line-soft);
+    --background-modifier-border-hover: var(--iri-line);
+    --background-modifier-border-focus: #3c4a7d;
+    --background-modifier-hover: rgba(159, 216, 242, 0.06);
+    --background-modifier-active-hover: rgba(159, 216, 242, 0.1);
+    --background-modifier-form-field: rgba(255, 255, 255, 0.03);
+
+    --text-normal: var(--iri-text);
+    --text-muted: var(--iri-dim);
+    --text-faint: var(--iri-faint);
+    --text-accent: var(--iri-ice);
+    --text-accent-hover: #c4e8fb;
+    --text-on-accent: #05070f;
+    --text-selection: rgba(91, 124, 255, 0.28);
+    --text-highlight-bg: rgba(226, 195, 119, 0.24);
+
+    --divider-color: var(--iri-line-soft);
+    --hr-color: var(--iri-line);
+    --indentation-guide-color: rgba(159, 216, 242, 0.08);
+    --indentation-guide-color-active: rgba(159, 216, 242, 0.22);
+
+    --code-background: rgba(4, 6, 14, 0.7);
+    --code-normal: #bcd0ea;
+    --blockquote-border-color: var(--iri-rainbow-3);
+
+    --scrollbar-thumb-bg: rgba(159, 216, 242, 0.12);
+    --scrollbar-active-thumb-bg: rgba(159, 216, 242, 0.28);
+
+    --modal-background: var(--iri-panel);
+    --titlebar-background: var(--iri-void);
+    --titlebar-background-focused: var(--iri-void);
+
+    --tag-color: var(--iri-ice);
+    --tag-background: rgba(159, 216, 242, 0.09);
+
+    --table-header-background: rgba(255, 255, 255, 0.025);
+    --table-row-alt-background: rgba(255, 255, 255, 0.014);
+
+    color-scheme: dark;
+}
+
+.theme-light {
+    /* The top of the cover: paper white with ice shadows. */
+    --iri-void: #eef2fa;
+    --iri-deep: #f9fbff;
+    --iri-panel: #ffffff;
+    --iri-raise: #ffffff;
+    --iri-line: #c7d3e8;
+    --iri-line-soft: #dbe4f2;
+
+    --iri-text: #16203a;
+    --iri-dim: #55638a;
+    --iri-faint: #8b97b5;
+    --iri-ice: #2f7fa8;
+    --iri-gold: #a97f1e;
+
+    --background-primary: var(--iri-deep);
+    --background-primary-alt: var(--iri-void);
+    --background-secondary: var(--iri-void);
+    --background-secondary-alt: #e6ecf7;
+    --background-modifier-border: var(--iri-line-soft);
+    --background-modifier-border-hover: var(--iri-line);
+    --background-modifier-border-focus: #7c93c4;
+    --background-modifier-hover: rgba(22, 32, 58, 0.045);
+    --background-modifier-active-hover: rgba(22, 32, 58, 0.075);
+    --background-modifier-form-field: #ffffff;
+
+    --text-normal: var(--iri-text);
+    --text-muted: var(--iri-dim);
+    --text-faint: var(--iri-faint);
+    --text-accent: var(--iri-ice);
+    --text-accent-hover: #1d6288;
+    --text-on-accent: #ffffff;
+    --text-selection: rgba(91, 124, 255, 0.18);
+    --text-highlight-bg: rgba(216, 224, 106, 0.4);
+
+    --divider-color: var(--iri-line-soft);
+    --hr-color: var(--iri-line);
+    --indentation-guide-color: rgba(22, 32, 58, 0.08);
+    --indentation-guide-color-active: rgba(22, 32, 58, 0.2);
+
+    --code-background: #eef2fa;
+    --code-normal: #2c3a5e;
+    --blockquote-border-color: var(--iri-rainbow-3);
+
+    --scrollbar-thumb-bg: rgba(22, 32, 58, 0.14);
+    --scrollbar-active-thumb-bg: rgba(22, 32, 58, 0.28);
+
+    --modal-background: var(--iri-panel);
+    --titlebar-background: var(--iri-void);
+    --titlebar-background-focused: var(--iri-void);
+
+    --tag-color: var(--iri-ice);
+    --tag-background: rgba(47, 127, 168, 0.1);
+
+    --table-header-background: rgba(22, 32, 58, 0.035);
+    --table-row-alt-background: rgba(22, 32, 58, 0.018);
+
+    color-scheme: light;
+}
+
+/* Drive Obsidian's own accent derivation so the built-in colour picker and
+   every accent-tinted control stay in the family. */
+body {
+    --accent-h: 213;
+    --accent-s: 100%;
+    --accent-l: 68%;
+    --link-color: var(--text-accent);
+    --link-color-hover: var(--text-accent-hover);
+    --link-decoration: none;
+    --link-decoration-hover: underline;
+    --radius-s: 3px;
+    --radius-m: 5px;
+    --radius-l: 8px;
+}
+
+
+/* ---------------------------------------------------------------------------
+   03  TYPOGRAPHY
+   -------------------------------------------------------------------------- */
+
+body {
+    --font-text-theme: "Inter", "Seravek", ui-sans-serif, -apple-system,
+        "Segoe UI", Roboto, sans-serif;
+    --font-interface-theme: "Inter", "Seravek", ui-sans-serif, -apple-system,
+        "Segoe UI", Roboto, sans-serif;
+    --font-monospace-theme: "JetBrains Mono", "SFMono-Regular", "Cascadia Mono",
+        ui-monospace, Menlo, Consolas, monospace;
+
+    --h1-font: var(--sph-serif-headings), "Iowan Old Style", "Palatino", serif;
+    --h2-font: var(--h1-font);
+    --h3-font: var(--h1-font);
+
+    --p-spacing: 1em;
+    --line-height-normal: 1.62;
+}
+
+/* The cover's tagline sits in wide-tracked small caps. Reused for anything
+   that acts as a label rather than prose. */
+.sph-label,
+.metadata-property-key,
+.nav-folder-title-content,
+.workspace-tab-header-inner-title,
+.status-bar-item {
+    letter-spacing: 0.08em;
+}
+
+
+/* ---------------------------------------------------------------------------
+   04  HEADINGS + THE GRADIENT PLATE
+   The cover's whole idea: white type sitting on a dimmed spectrum block.
+   Reading view uses `width: fit-content` so the block hugs the words instead
+   of running the full column. Live Preview styles the inline span instead,
+   because a CodeMirror line is always full width.
+   -------------------------------------------------------------------------- */
+
+body {
+    --h1-color: #ffffff;
+    --h2-color: var(--iri-text);
+    --h3-color: var(--iri-text);
+    --h4-color: var(--iri-dim);
+    --h5-color: var(--iri-dim);
+    --h6-color: var(--iri-faint);
+
+    --h1-weight: 600;
+    --h2-weight: 600;
+    --h3-weight: 600;
+
+    --h1-size: 2.1em;
+    --h2-size: 1.5em;
+    --h3-size: 1.2em;
+}
+
+.theme-light {
+    --h1-color: #ffffff;
+}
+
+/* --- the plate itself ----------------------------------------------------- */
+
+.markdown-rendered h1,
+.inline-title,
+.markdown-source-view.mod-cm6 .cm-header-1 {
+    background-image: linear-gradient(
+            rgba(3, 5, 12, var(--iri-veil)),
+            rgba(3, 5, 12, var(--iri-veil))
+        ),
+        var(--iri-linear);
+    background-size: 100% 100%, 260% 100%;
+    background-position: 0 0, 0% 50%;
+    border-radius: var(--iri-plate-radius);
+    color: #ffffff;
+    animation: iri-plate-drift 28s linear infinite;
+}
+
+.markdown-rendered h1,
+.inline-title {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.12em 0.4em;
+    /* Pull the plate back so the text still optically aligns to the column. */
+    margin-left: -0.4em;
+}
+
+.markdown-source-view.mod-cm6 .cm-header-1 {
+    padding: 0.12em 0.3em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+/* Give the CodeMirror line room for the plate's vertical padding. */
+.markdown-source-view.mod-cm6 .HyperMD-header-1 {
+    line-height: 1.55;
+}
+
+@keyframes iri-plate-drift {
+    to {
+        background-position: 0 0, 260% 50%;
+    }
+}
+
+/* Opt-out */
+body.sph-plain-h1 .markdown-rendered h1,
+body.sph-plain-h1 .inline-title,
+body.sph-plain-h1 .markdown-source-view.mod-cm6 .cm-header-1 {
+    background-image: none;
+    animation: none;
+    padding: 0;
+    margin-left: 0;
+    color: var(--iri-ice);
+}
+
+/* --- h2: bracketed ------------------------------------------------------- */
+
+.markdown-rendered h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3em;
+}
+
+.markdown-rendered h2::before {
+    content: "[";
+}
+
+.markdown-rendered h2::after {
+    content: "]";
+}
+
+.markdown-rendered h2::before,
+.markdown-rendered h2::after {
+    color: var(--iri-gold);
+    font-weight: 300;
+    opacity: 0.85;
+}
+
+/* In Live Preview the markdown `##` is already doing the job of a marker, so
+   only the colour treatment carries over. */
+.markdown-source-view.mod-cm6 .cm-header-2 {
+    color: var(--h2-color);
+}
+
+.markdown-source-view.mod-cm6 .HyperMD-header-2 .cm-formatting-header {
+    color: var(--iri-gold);
+    opacity: 0.7;
+}
+
+/* --- h3: tracked small caps with a star ---------------------------------- */
+
+.markdown-rendered h3 {
+    font-variant: small-caps;
+    letter-spacing: 0.06em;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+}
+
+.markdown-rendered h3::before {
+    content: "";
+    flex: none;
+    width: 0.42em;
+    height: 0.42em;
+    background-color: var(--iri-rainbow-4);
+    -webkit-mask-image: var(--iri-star);
+    mask-image: var(--iri-star);
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+}
+
+body.sph-no-brackets .markdown-rendered h2::before,
+body.sph-no-brackets .markdown-rendered h2::after,
+body.sph-no-brackets .markdown-rendered h3::before {
+    content: none;
+}
+
+body.sph-no-brackets .markdown-rendered h3 {
+    font-variant: normal;
+    letter-spacing: 0;
+}
+
+/* h4 as a quiet all-caps rubric */
+.markdown-rendered h4 {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 0.82em;
+    font-family: var(--font-interface-theme);
+}
+
+
+/* ---------------------------------------------------------------------------
+   05  BRACKETS AND CORNER TICKS
+   Two corners rather than four. An unclosed frame reads as instrumentation;
+   a closed one reads as a box.
+   -------------------------------------------------------------------------- */
+
+.sph-ticked {
+    position: relative;
+}
+
+.sph-ticked::before,
+.sph-ticked::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--iri-ice);
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.sph-ticked::before {
+    top: -1px;
+    left: -1px;
+    border-width: 1px 0 0 1px;
+}
+
+.sph-ticked::after {
+    right: -1px;
+    bottom: -1px;
+    border-width: 0 1px 1px 0;
+}
+
+
+/* ---------------------------------------------------------------------------
+   06  CALLOUTS
+   -------------------------------------------------------------------------- */
+
+.callout {
+    --callout-radius: var(--radius-m);
+    --callout-border-width: 0;
+    --callout-padding: 0.9em 1.1em;
+    position: relative;
+    background: linear-gradient(
+            90deg,
+            rgba(var(--callout-color), 0.09),
+            rgba(var(--callout-color), 0.02) 40%
+        ),
+        var(--background-primary-alt);
+    box-shadow: inset 2px 0 0 rgba(var(--callout-color), 0.85);
+}
+
+.callout::before,
+.callout::after {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border: 1px solid rgba(var(--callout-color), 0.55);
+    pointer-events: none;
+}
+
+.callout::before {
+    top: 0;
+    right: 0;
+    border-width: 1px 1px 0 0;
+}
+
+.callout::after {
+    bottom: 0;
+    left: 0;
+    border-width: 0 0 1px 1px;
+}
+
+.callout-title {
+    font-family: var(--font-interface-theme);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-size: 0.8em;
+}
+
+.callout-title-inner {
+    color: rgb(var(--callout-color));
+}
+
+body.sph-no-brackets .callout::before,
+body.sph-no-brackets .callout::after {
+    content: none;
+}
+
+
+/* ---------------------------------------------------------------------------
+   07  EDITOR SURFACES
+   -------------------------------------------------------------------------- */
+
+.markdown-rendered blockquote,
+.markdown-source-view.mod-cm6 .HyperMD-quote {
+    border-left: 2px solid transparent;
+    border-image: var(--iri-linear) 1;
+    border-image-slice: 1;
+    color: var(--iri-dim);
+    font-style: italic;
+}
+
+.markdown-rendered hr,
+.markdown-source-view.mod-cm6 hr {
+    border: none;
+    height: 1px;
+    background-image: var(--iri-linear);
+    opacity: 0.35;
+}
+
+.markdown-rendered code,
+.cm-inline-code {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-s);
+    padding: 0.1em 0.35em;
+    font-size: 0.88em;
+}
+
+.markdown-rendered pre,
+.markdown-source-view.mod-cm6 .HyperMD-codeblock {
+    border-left: 1px solid var(--iri-line);
+}
+
+.markdown-rendered pre {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+}
+
+/* Tags read as a machine label. */
+.tag,
+a.tag {
+    border: 1px solid rgba(159, 216, 242, 0.22);
+    border-radius: var(--radius-s);
+    padding: 0.05em 0.45em;
+    font-size: 0.85em;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+}
+
+.tag:hover,
+a.tag:hover {
+    border-color: var(--iri-rainbow-4);
+    color: var(--iri-rainbow-4);
+}
+
+/* Internal links get the bracket treatment on hover — a small tactile
+   confirmation that the thing under the cursor is addressable. */
+.markdown-rendered a.internal-link {
+    text-decoration: none;
+    border-bottom: 1px solid rgba(159, 216, 242, 0.3);
+    transition: border-color 120ms ease, color 120ms ease;
+}
+
+.markdown-rendered a.internal-link:hover {
+    border-bottom-color: var(--iri-rainbow-4);
+}
+
+/* Tables */
+.markdown-rendered table {
+    border-collapse: collapse;
+}
+
+.markdown-rendered th {
+    font-family: var(--font-interface-theme);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.78em;
+    color: var(--iri-dim);
+    border-bottom: 1px solid var(--iri-line);
+}
+
+.markdown-rendered td {
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Checkboxes as tiny bracketed switches. */
+.markdown-rendered input[type="checkbox"],
+.markdown-source-view input[type="checkbox"] {
+    --checkbox-radius: 2px;
+    border: 1px solid var(--iri-faint);
+    background: transparent;
+}
+
+.markdown-rendered input[type="checkbox"]:checked,
+.markdown-source-view input[type="checkbox"]:checked {
+    border-color: var(--iri-rainbow-4);
+    background-color: var(--iri-rainbow-4);
+}
+
+/* The active line gets a hairline of spectrum in the gutter. */
+.markdown-source-view.mod-cm6 .cm-active.cm-line {
+    box-shadow: inset 2px 0 0 -1px var(--iri-rainbow-3);
+}
+
+/* Frontmatter reads as a spec sheet. */
+.metadata-container {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+    background: var(--background-primary-alt);
+    padding: 0.4em 0.7em;
+}
+
+.metadata-property-key {
+    text-transform: uppercase;
+    font-size: 0.76em;
+    color: var(--iri-dim);
+}
+
+
+/* ---------------------------------------------------------------------------
+   08  APP CHROME
+   -------------------------------------------------------------------------- */
+
+.workspace-tab-header-inner-title {
+    font-size: 0.86em;
+}
+
+/* Active tab: a spectrum underline, plus the corner ticks. */
+.workspace-tab-header.is-active {
+    position: relative;
+}
+
+.workspace-tab-header.is-active::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 2px;
+    height: 1.5px;
+    border-radius: 2px;
+    background-image: var(--iri-linear);
+    background-size: 220% 100%;
+    animation: iri-slide 12s linear infinite;
+}
+
+@keyframes iri-slide {
+    to {
+        background-position: 220% 0;
+    }
+}
+
+/* Sidebar: the active file carries the accent, not a heavy fill. */
+.tree-item-self.is-active,
+.nav-file-title.is-active {
+    background-color: var(--background-modifier-hover) !important;
+    box-shadow: inset 2px 0 0 var(--iri-rainbow-4);
+}
+
+.nav-folder-title-content {
+    text-transform: uppercase;
+    font-size: 0.82em;
+    color: var(--iri-dim);
+}
+
+/* Status bar and ribbon: quiet instrumentation. */
+.status-bar {
+    border-top: 1px solid var(--divider-color);
+    font-size: 0.75em;
+    text-transform: uppercase;
+}
+
+.workspace-ribbon {
+    border-right: 1px solid var(--divider-color);
+}
+
+.side-dock-ribbon-action:hover {
+    color: var(--iri-rainbow-4);
+}
+
+/* Command palette and every suggester. The selected row is where the
+   spectrum shows up in the UI. */
+.prompt {
+    border: 1px solid var(--iri-line);
+    border-radius: var(--radius-l);
+}
+
+.suggestion-item.is-selected {
+    background-color: var(--background-modifier-hover);
+    box-shadow: inset 2px 0 0 var(--iri-rainbow-2);
+}
+
+.modal {
+    border: 1px solid var(--iri-line);
+}
+
+/* Buttons */
+button.mod-cta {
+    background-image: var(--iri-linear);
+    background-size: 200% 100%;
+    color: #05070f;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    transition: background-position 400ms ease;
+}
+
+button.mod-cta:hover {
+    background-position: 100% 0;
+}
+
+
+/* ---------------------------------------------------------------------------
+   09  THE AMBIENT RING
+   The theme-only version of the Siri edge. Two fixed layers on <body>:
+
+     body::before  soft bloom  — a conic spectrum masked so it only survives
+                                 near the four edges, fading inward.
+     body::after   hairline    — the same spectrum masked to a 1.5px frame,
+                                 via the padding-box / content-box XOR trick.
+
+   Both rotate, at different speeds and opposite directions, so the colour
+   never settles into a fixed pattern.
+
+   The Para-RAID plugin sets `body.praid-active`, which retires this in favour
+   of the plugin's reactive version — they must never both draw.
+   -------------------------------------------------------------------------- */
+
+body::before,
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    border-radius: var(--iri-ring-radius);
+    background: var(--iri-conic);
+}
+
+/* Soft bloom. Union of a horizontal and a vertical edge-fade gives a frame
+   with no hard inner boundary — the part that actually reads as "glow". */
+body::before {
+    -webkit-mask-image: linear-gradient(
+            to right,
+            #000,
+            transparent var(--iri-bloom-reach),
+            transparent calc(100% - var(--iri-bloom-reach)),
+            #000
+        ),
+        linear-gradient(
+            to bottom,
+            #000,
+            transparent var(--iri-bloom-reach),
+            transparent calc(100% - var(--iri-bloom-reach)),
+            #000
+        );
+    mask-image: linear-gradient(
+            to right,
+            #000,
+            transparent var(--iri-bloom-reach),
+            transparent calc(100% - var(--iri-bloom-reach)),
+            #000
+        ),
+        linear-gradient(
+            to bottom,
+            #000,
+            transparent var(--iri-bloom-reach),
+            transparent calc(100% - var(--iri-bloom-reach)),
+            #000
+        );
+    -webkit-mask-composite: source-over;
+    mask-composite: add;
+    opacity: calc(var(--iri-ring-opacity) * 0.38);
+    animation: iri-spin var(--iri-ring-speed) linear infinite;
+}
+
+body.theme-dark::before {
+    mix-blend-mode: screen;
+}
+
+/* Hairline frame. */
+body::after {
+    padding: var(--iri-ring-width);
+    -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    -webkit-mask-clip: content-box, border-box;
+    -webkit-mask-composite: xor;
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    opacity: var(--iri-ring-opacity);
+    animation: iri-spin calc(var(--iri-ring-speed) * 1.6) linear infinite reverse;
+}
+
+@keyframes iri-spin {
+    to {
+        --iri-angle: 360deg;
+    }
+}
+
+body.sph-no-ring::before,
+body.sph-no-ring::after,
+body.praid-active::before,
+body.praid-active::after {
+    content: none;
+}
+
+
+/* ---------------------------------------------------------------------------
+   10  MOTION CONTROL
+   One switch for everything that moves, wired to both the Style Settings
+   toggle and the OS preference.
+   -------------------------------------------------------------------------- */
+
+body.sph-still *,
+body.sph-still *::before,
+body.sph-still *::after,
+body.sph-still::before,
+body.sph-still::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}

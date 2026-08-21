@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spearhead + Para-RAID — preview</title>
+
+<!-- Order matters, and mirrors Obsidian: app shim, then theme, then plugin. -->
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="../theme/theme.css">
+<link rel="stylesheet" href="../plugin/styles.css">
+<link rel="stylesheet" href="controls.css">
+</head>
+
+<body class="theme-dark">
+
+<div class="app-container">
+<div class="workspace">
+
+	<div class="workspace-ribbon">
+		<div class="side-dock-ribbon-action" title="Files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5h7l2 2h9v12H3z"/></svg></div>
+		<div class="side-dock-ribbon-action" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></div>
+		<div class="side-dock-ribbon-action" title="Graph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="7" r="2.4"/><circle cx="18" cy="9" r="2.4"/><circle cx="11" cy="18" r="2.4"/><path d="M8 8.2l7.6 1M16.8 11.1L12.6 15.8M9.2 16.3L7 9.4"/></svg></div>
+	</div>
+
+	<div class="workspace-split mod-left-split">
+		<div class="nav-folder-title"><span class="nav-folder-title-content">Spearhead</span></div>
+		<div class="nav-folder-children">
+			<div class="tree-item-self nav-file-title is-active"><span>The Eighty-Six</span></div>
+			<div class="tree-item-self nav-file-title"><span>Handler One</span></div>
+			<div class="tree-item-self nav-file-title"><span>Undertaker</span></div>
+			<div class="tree-item-self nav-file-title"><span>Para-RAID protocol</span></div>
+		</div>
+		<div class="nav-folder-title"><span class="nav-folder-title-content">Archive</span></div>
+		<div class="nav-folder-children">
+			<div class="tree-item-self nav-file-title"><span>San Magnolia</span></div>
+			<div class="tree-item-self nav-file-title"><span>Sector 86</span></div>
+		</div>
+	</div>
+
+	<div class="workspace-split mod-root">
+
+		<div class="workspace-tab-header-container">
+			<div class="workspace-tab-header is-active"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title">The Eighty-Six</div></div></div>
+			<div class="workspace-tab-header"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title">Handler One</div></div></div>
+			<div class="workspace-tab-header"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title">Undertaker</div></div></div>
+		</div>
+
+		<div class="view-content">
+		<div class="markdown-preview-view">
+
+			<div class="inline-title">The Eighty-Six</div>
+
+			<div class="metadata-container">
+				<div class="metadata-property"><div class="metadata-property-key">status</div><div class="metadata-property-value">deployed</div></div>
+				<div class="metadata-property"><div class="metadata-property-key">sector</div><div class="metadata-property-value">86</div></div>
+				<div class="metadata-property"><div class="metadata-property-key">tags</div><div class="metadata-property-value"><a class="tag">#spearhead</a> <a class="tag">#alter</a></div></div>
+			</div>
+
+			<div class="markdown-rendered">
+
+				<p>When you call their names, don't forget the central star. This page
+				exists to exercise every styled element at once — headings, callouts,
+				code, tables, tags — so a change to <code>theme.css</code> shows its
+				full blast radius in one screen.</p>
+
+				<h1>86</h1>
+
+				<p>The heading above carries the plate: a spectrum gradient under a dark
+				veil, drifting sideways on a 28-second loop. It hugs the text rather
+				than filling the column, which is what makes it read as a block of
+				cover art instead of a highlighted row.</p>
+
+				<h2>Handlers</h2>
+
+				<p>An H2 sits inside gold brackets. The bracket is a pseudo-element, so
+				it never ends up in your clipboard when you copy a heading — worth
+				knowing if you have ever fought a theme that used real characters.</p>
+
+				<h3>Resonance</h3>
+
+				<p>An H3 goes to tracked small caps behind a four-point star, drawn as
+				a CSS mask so it always paints in the spectrum's cyan. Links come in
+				two flavours: an <a class="internal-link" href="#">internal link</a>
+				with a hairline underline that warms on hover, and an
+				<a href="#">external one</a> in ice.</p>
+
+				<h4>Field note</h4>
+
+				<blockquote>The number is the land which isn't admitted in the country.
+				And they're also boys and girls from the land.</blockquote>
+
+				<div class="callout" data-callout="note">
+					<div class="callout-title">
+						<div class="callout-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg></div>
+						<div class="callout-title-inner">Note</div>
+					</div>
+					<div class="callout-content"><p>Two corner ticks, never four. An unclosed
+					frame reads as instrumentation; a closed one reads as a box.</p></div>
+				</div>
+
+				<div class="callout" data-callout="warning">
+					<div class="callout-title">
+						<div class="callout-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></div>
+						<div class="callout-title-inner">Warning</div>
+					</div>
+					<div class="callout-content"><p>The ambient ring lives on
+					<code>body::before</code> and <code>body::after</code>. A snippet that
+					claims either will collide with it.</p></div>
+				</div>
+
+				<h2>Checklist</h2>
+
+				<ul class="contains-task-list">
+					<li><input type="checkbox" checked> Palette lifted from the cover</li>
+					<li><input type="checkbox" checked> Bracket motif on H2 and H3</li>
+					<li><input type="checkbox"> Dataview and Kanban surfaces</li>
+					<li><input type="checkbox"> Mobile pass</li>
+				</ul>
+
+				<h2>Contract</h2>
+
+				<table>
+					<thead><tr><th>Variable</th><th>Does</th><th>Default</th></tr></thead>
+					<tbody>
+						<tr><td><code>--iri-rainbow-1…6</code></td><td>the spectrum, shared with the plugin</td><td>6 stops</td></tr>
+						<tr><td><code>--iri-veil</code></td><td>darkness over the plate</td><td>0.55</td></tr>
+						<tr><td><code>--iri-ring-opacity</code></td><td>ring brightness</td><td>0.5</td></tr>
+						<tr><td><code>--iri-ring-speed</code></td><td>rotation period</td><td>24s</td></tr>
+					</tbody>
+				</table>
+
+				<pre><code>body {
+  --iri-rainbow-1: #ff6ba8;
+  --iri-rainbow-4: #38c8e8;
+  --iri-veil: 0.55;
+}</code></pre>
+
+				<hr>
+
+				<p><button class="mod-cta">Resonate</button></p>
+
+			</div>
+		</div>
+		</div>
+
+		<div class="status-bar">
+			<div class="status-bar-item">86 words</div>
+			<div class="status-bar-item">sector 86</div>
+		</div>
+
+	</div>
+</div>
+</div>
+
+
+<!-- ------------------------------------------------------------------------
+     Control panel. Not part of the theme or the plugin — it exists so this
+     page can be poked at without a vault.
+     --------------------------------------------------------------------- -->
+<div class="pv-panel" id="panel">
+	<div class="pv-head">
+		<span class="pv-title">[ preview ]</span>
+		<button class="pv-collapse" id="collapse" title="Collapse">–</button>
+	</div>
+	<div class="pv-body" id="panelBody">
+
+		<div class="pv-row">
+			<button class="pv-btn" id="btnLight">Light / dark</button>
+			<button class="pv-btn" id="btnStill">Hold still</button>
+		</div>
+
+		<div class="pv-sep">Ring source</div>
+		<div class="pv-row">
+			<button class="pv-btn is-on" id="btnTheme">Theme CSS</button>
+			<button class="pv-btn" id="btnPlugin">Plugin</button>
+			<button class="pv-btn" id="btnNone">Off</button>
+		</div>
+
+		<div class="pv-sep">Plugin reactions</div>
+		<div class="pv-row">
+			<button class="pv-btn" id="btnPulse">Pulse</button>
+			<button class="pv-btn" id="btnSustain">Sustain</button>
+		</div>
+
+		<div class="pv-sep">Tuning</div>
+		<label class="pv-field"><span>Ring brightness</span><input type="range" id="rOpacity" min="0" max="1" step="0.05" value="0.5"></label>
+		<label class="pv-field"><span>Ring thickness</span><input type="range" id="rWidth" min="0" max="8" step="0.5" value="1.5"></label>
+		<label class="pv-field"><span>Bloom reach</span><input type="range" id="rBloom" min="2" max="40" step="1" value="11"></label>
+		<label class="pv-field"><span>Rotation period</span><input type="range" id="rSpeed" min="4" max="120" step="1" value="24"></label>
+		<label class="pv-field"><span>Plate veil</span><input type="range" id="rVeil" min="0" max="0.95" step="0.05" value="0.55"></label>
+
+		<div class="pv-sep">Spectrum</div>
+		<div class="pv-swatches">
+			<input type="color" data-stop="1" value="#ff6ba8">
+			<input type="color" data-stop="2" value="#b06bff">
+			<input type="color" data-stop="3" value="#5b7cff">
+			<input type="color" data-stop="4" value="#38c8e8">
+			<input type="color" data-stop="5" value="#57e0a8">
+			<input type="color" data-stop="6" value="#d8e06a">
+		</div>
+
+		<p class="pv-note">Every control here writes the same CSS variables the
+		theme and plugin read at runtime. Nothing is preview-only.</p>
+	</div>
+</div>
+
+<script>
+(function () {
+	"use strict";
+
+	var body = document.body;
+	var root = document.documentElement;
+
+	/* --- ring source ----------------------------------------------------
+	   Reproduces the plugin's frame with the same markup main.js builds, so
+	   plugin/styles.css is genuinely exercised rather than approximated.
+	   -------------------------------------------------------------------- */
+
+	var frame = null;
+	var pulseTimer = null;
+
+	function buildFrame() {
+		if (frame) return;
+		frame = document.createElement("div");
+		frame.className = "praid-frame";
+		frame.setAttribute("aria-hidden", "true");
+		frame.appendChild(Object.assign(document.createElement("div"), { className: "praid-layer praid-bloom" }));
+		frame.appendChild(Object.assign(document.createElement("div"), { className: "praid-layer praid-edge" }));
+		frame.style.setProperty("--praid-level", "0.4");
+		body.appendChild(frame);
+		syncFrame();
+	}
+
+	function dropFrame() {
+		if (!frame) return;
+		frame.remove();
+		frame = null;
+	}
+
+	/* The plugin mirrors the theme's variables into its own namespace. */
+	function syncFrame() {
+		if (!frame) return;
+		var stops = [];
+		for (var i = 1; i <= 6; i++) stops.push("var(--iri-rainbow-" + i + ")");
+		stops.push(stops[0]);
+		frame.style.setProperty("--praid-stops", stops.join(", "));
+		frame.style.setProperty("--praid-ring-width", get("--iri-ring-width"));
+		frame.style.setProperty("--praid-bloom-reach", get("--iri-bloom-reach"));
+		frame.style.setProperty("--praid-speed", get("--iri-ring-speed"));
+		frame.style.setProperty("--praid-level", get("--iri-ring-opacity"));
+	}
+
+	function get(name) {
+		return getComputedStyle(root).getPropertyValue(name).trim();
+	}
+
+	function setSource(which) {
+		body.classList.toggle("sph-no-ring", which !== "theme");
+		body.classList.toggle("praid-active", which === "plugin");
+		if (which === "plugin") buildFrame();
+		else dropFrame();
+		[["btnTheme", "theme"], ["btnPlugin", "plugin"], ["btnNone", "none"]].forEach(function (pair) {
+			document.getElementById(pair[0]).classList.toggle("is-on", pair[1] === which);
+		});
+	}
+
+	document.getElementById("btnTheme").onclick = function () { setSource("theme"); };
+	document.getElementById("btnPlugin").onclick = function () { setSource("plugin"); };
+	document.getElementById("btnNone").onclick = function () { setSource("none"); };
+
+	/* --- plugin reactions ------------------------------------------------ */
+
+	document.getElementById("btnPulse").onclick = function () {
+		setSource("plugin");
+		clearTimeout(pulseTimer);
+		frame.classList.add("praid-pulsing");
+		frame.style.setProperty("--praid-level", "1");
+		pulseTimer = setTimeout(function () {
+			frame.classList.remove("praid-pulsing");
+			frame.style.setProperty("--praid-level", get("--iri-ring-opacity"));
+		}, 1100);
+	};
+
+	document.getElementById("btnSustain").onclick = function () {
+		setSource("plugin");
+		var on = frame.classList.toggle("praid-sustained");
+		this.classList.toggle("is-on", on);
+		frame.style.setProperty("--praid-level", on ? "1" : get("--iri-ring-opacity"));
+	};
+
+	/* --- appearance ------------------------------------------------------ */
+
+	document.getElementById("btnLight").onclick = function () {
+		var dark = body.classList.toggle("theme-dark");
+		body.classList.toggle("theme-light", !dark);
+	};
+
+	document.getElementById("btnStill").onclick = function () {
+		this.classList.toggle("is-on", body.classList.toggle("sph-still"));
+	};
+
+	/* --- tuning ---------------------------------------------------------- */
+
+	function bind(id, prop, unit) {
+		document.getElementById(id).addEventListener("input", function () {
+			root.style.setProperty(prop, this.value + unit);
+			syncFrame();
+		});
+	}
+
+	bind("rOpacity", "--iri-ring-opacity", "");
+	bind("rWidth", "--iri-ring-width", "px");
+	bind("rBloom", "--iri-bloom-reach", "%");
+	bind("rSpeed", "--iri-ring-speed", "s");
+	bind("rVeil", "--iri-veil", "");
+
+	document.querySelectorAll(".pv-swatches input").forEach(function (input) {
+		input.addEventListener("input", function () {
+			root.style.setProperty("--iri-rainbow-" + this.dataset.stop, this.value);
+			syncFrame();
+		});
+	});
+
+	document.getElementById("collapse").onclick = function () {
+		var hidden = document.getElementById("panelBody").classList.toggle("is-hidden");
+		this.textContent = hidden ? "+" : "–";
+	};
+})();
+</script>
+
+</body>
+</html>

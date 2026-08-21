@@ -1,0 +1,10 @@
+{
+	"id": "para-raid",
+	"name": "Para-RAID",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "An iridescent glow around your workspace that reacts as you work. Reads the Spearhead theme's palette when it is active.",
+	"author": "909808",
+	"authorUrl": "https://github.com/909808/illustrious",
+	"isDesktopOnly": false
+}

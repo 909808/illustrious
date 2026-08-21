@@ -1,0 +1,393 @@
+/* ============================================================================
+   Obsidian shim — NOT part of the theme.
+
+   theme/theme.css styles Obsidian's DOM: it sets custom properties and targets
+   classes like .markdown-rendered and .workspace-tab-header, but it relies on
+   Obsidian's own app.css to lay the app out and to consume those properties.
+
+   This file stands in for app.css so preview.html renders the real stylesheet
+   faithfully in a plain browser. If something looks wrong here and right in
+   Obsidian, suspect this file first.
+   ========================================================================== */
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+
+body {
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	font-family: var(--font-text-theme);
+	line-height: var(--line-height-normal);
+	font-size: 16px;
+}
+
+/* --- layout --------------------------------------------------------------- */
+
+.app-container,
+.workspace {
+	height: 100%;
+}
+
+.workspace {
+	display: flex;
+}
+
+.workspace-ribbon {
+	width: 44px;
+	flex: none;
+	background-color: var(--background-secondary);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14px;
+	padding-top: 14px;
+}
+
+.side-dock-ribbon-action {
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	color: var(--text-muted);
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+}
+
+.side-dock-ribbon-action svg {
+	width: 16px;
+	height: 16px;
+}
+
+.workspace-split.mod-left-split {
+	width: 240px;
+	flex: none;
+	background-color: var(--background-secondary);
+	border-right: 1px solid var(--divider-color);
+	padding: 10px 8px;
+	overflow-y: auto;
+}
+
+.workspace-split.mod-root {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+/* --- tabs ----------------------------------------------------------------- */
+
+.workspace-tab-header-container {
+	display: flex;
+	align-items: stretch;
+	gap: 2px;
+	padding: 6px 8px 0;
+	background-color: var(--background-secondary);
+	border-bottom: 1px solid var(--divider-color);
+}
+
+.workspace-tab-header {
+	padding: 6px 12px 8px;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-family: var(--font-interface-theme);
+}
+
+.workspace-tab-header.is-active {
+	color: var(--text-normal);
+	background-color: var(--background-primary);
+}
+
+/* --- nav ------------------------------------------------------------------ */
+
+.nav-folder-title,
+.nav-file-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	border-radius: var(--radius-s);
+	color: var(--nav-item-color, var(--text-muted));
+	font-family: var(--font-interface-theme);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.nav-file-title:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.nav-folder-children {
+	padding-left: 10px;
+}
+
+/* --- editor surface ------------------------------------------------------- */
+
+.view-content {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	background-color: var(--background-primary);
+}
+
+.markdown-preview-view {
+	padding: 42px 0 120px;
+}
+
+.markdown-rendered {
+	max-width: 700px;
+	margin: 0 auto;
+	padding: 0 32px;
+}
+
+.inline-title {
+	max-width: 700px;
+	margin: 0 auto 0.6em;
+	padding: 0 32px;
+	font-family: var(--h1-font);
+	font-size: var(--h1-size);
+	font-weight: var(--h1-weight);
+	line-height: 1.25;
+}
+
+.markdown-rendered h1 {
+	font-family: var(--h1-font);
+	font-size: var(--h1-size);
+	font-weight: var(--h1-weight);
+	color: var(--h1-color);
+	line-height: 1.25;
+	margin: 1.4em 0 0.5em;
+}
+
+.markdown-rendered h2 {
+	font-family: var(--h2-font);
+	font-size: var(--h2-size);
+	font-weight: var(--h2-weight);
+	color: var(--h2-color);
+	margin: 1.6em 0 0.5em;
+}
+
+.markdown-rendered h3 {
+	font-family: var(--h3-font);
+	font-size: var(--h3-size);
+	font-weight: var(--h3-weight);
+	color: var(--h3-color);
+	margin: 1.4em 0 0.4em;
+}
+
+.markdown-rendered h4 {
+	color: var(--h4-color);
+	margin: 1.4em 0 0.4em;
+}
+
+.markdown-rendered p,
+.markdown-rendered ul {
+	margin: 0 0 var(--p-spacing);
+}
+
+.markdown-rendered ul {
+	padding-left: 1.3em;
+}
+
+.markdown-rendered li {
+	margin-bottom: 0.25em;
+}
+
+.markdown-rendered a {
+	color: var(--link-color);
+	text-decoration: var(--link-decoration);
+}
+
+.markdown-rendered blockquote {
+	margin: 0 0 var(--p-spacing);
+	padding: 0.2em 0 0.2em 1em;
+}
+
+.markdown-rendered code {
+	font-family: var(--font-monospace-theme);
+	background-color: var(--code-background);
+	color: var(--code-normal);
+}
+
+.markdown-rendered pre {
+	background-color: var(--code-background);
+	padding: 12px 14px;
+	overflow-x: auto;
+	margin: 0 0 var(--p-spacing);
+}
+
+.markdown-rendered pre code {
+	border: none;
+	padding: 0;
+	background: none;
+	font-size: 0.85em;
+	line-height: 1.6;
+}
+
+.markdown-rendered table {
+	width: 100%;
+	margin: 0 0 var(--p-spacing);
+	font-size: 0.92em;
+}
+
+.markdown-rendered th,
+.markdown-rendered td {
+	text-align: left;
+	padding: 7px 10px;
+}
+
+.markdown-rendered input[type="checkbox"] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 15px;
+	height: 15px;
+	border-radius: var(--checkbox-radius, 2px);
+	vertical-align: -2px;
+	margin-right: 6px;
+	position: relative;
+	cursor: pointer;
+}
+
+.markdown-rendered input[type="checkbox"]:checked::after {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	border-radius: 1px;
+	background: var(--background-primary);
+}
+
+.markdown-rendered ul.contains-task-list {
+	list-style: none;
+	padding-left: 0.2em;
+}
+
+.markdown-rendered hr {
+	margin: 2em 0;
+}
+
+/* --- callouts ------------------------------------------------------------- */
+
+.callout {
+	--callout-color: 91, 124, 255;
+	padding: var(--callout-padding);
+	border-radius: var(--callout-radius);
+	margin: 0 0 var(--p-spacing);
+}
+
+.callout[data-callout="tip"] {
+	--callout-color: 56, 200, 232;
+}
+
+.callout[data-callout="warning"] {
+	--callout-color: 226, 195, 119;
+}
+
+.callout[data-callout="quote"] {
+	--callout-color: 176, 107, 255;
+}
+
+.callout-title {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-bottom: 0.5em;
+	font-weight: 600;
+}
+
+.callout-icon {
+	display: grid;
+	place-items: center;
+	color: rgb(var(--callout-color));
+}
+
+.callout-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.callout-content p:last-child {
+	margin-bottom: 0;
+}
+
+/* --- metadata ------------------------------------------------------------- */
+
+.metadata-container {
+	max-width: 700px;
+	margin: 0 auto 1.6em;
+	font-size: 0.88em;
+	font-family: var(--font-interface-theme);
+}
+
+.metadata-property {
+	display: flex;
+	gap: 12px;
+	padding: 3px 0;
+}
+
+.metadata-property-key {
+	width: 120px;
+	flex: none;
+}
+
+.metadata-property-value {
+	color: var(--text-normal);
+}
+
+/* --- tags, buttons, status bar -------------------------------------------- */
+
+.tag {
+	color: var(--tag-color);
+	background-color: var(--tag-background);
+	white-space: nowrap;
+}
+
+button.mod-cta {
+	border: none;
+	border-radius: var(--radius-m);
+	padding: 7px 16px;
+	font-family: var(--font-interface-theme);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.status-bar {
+	flex: none;
+	display: flex;
+	justify-content: flex-end;
+	gap: 18px;
+	padding: 5px 14px;
+	background-color: var(--background-secondary);
+	color: var(--text-faint);
+	font-family: var(--font-interface-theme);
+	letter-spacing: 0.08em;
+}
+
+/* --- scrollbars ----------------------------------------------------------- */
+
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+	background-color: var(--scrollbar-thumb-bg);
+	border-radius: 6px;
+	border: 3px solid transparent;
+	background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background-color: var(--scrollbar-active-thumb-bg);
+}

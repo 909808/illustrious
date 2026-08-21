@@ -1,0 +1,160 @@
+/* ============================================================================
+   PARA-RAID — styles
+
+   main.js publishes numbers; this file does the drawing. Everything scales off
+   a single inherited --praid-level (0..1), so the plugin can go from resting to
+   working by changing one number and letting the transition carry it.
+   ========================================================================== */
+
+@property --praid-angle {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+.praid-frame {
+	--praid-level: 0.4;
+	--praid-ring-width: 1.5px;
+	--praid-bloom-reach: 11%;
+	--praid-radius: 10px;
+	--praid-speed: 24s;
+	--praid-stops: #ff6ba8, #b06bff, #5b7cff, #38c8e8, #57e0a8, #d8e06a, #ff6ba8;
+
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	pointer-events: none;
+	contain: layout style paint;
+}
+
+/* Pane scope: main.js writes left/top/width/height, so inset must let go. */
+.praid-frame.praid-pane {
+	inset: auto;
+}
+
+.praid-frame.praid-off {
+	display: none;
+}
+
+.praid-layer {
+	position: absolute;
+	inset: 0;
+	border-radius: var(--praid-radius);
+	background: conic-gradient(from var(--praid-angle), var(--praid-stops));
+	/* Level changes are eased here rather than in JS — one transition covers
+	   typing nudges, pulses, and settling alike. */
+	transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: opacity;
+}
+
+/* --- the soft bloom -------------------------------------------------------
+   A union of a horizontal and a vertical edge-fade. The union has no inner
+   boundary anywhere, which is the difference between "glow" and "border".
+   -------------------------------------------------------------------------- */
+
+.praid-bloom {
+	-webkit-mask-image: linear-gradient(
+			to right,
+			#000,
+			transparent var(--praid-bloom-reach),
+			transparent calc(100% - var(--praid-bloom-reach)),
+			#000
+		),
+		linear-gradient(
+			to bottom,
+			#000,
+			transparent var(--praid-bloom-reach),
+			transparent calc(100% - var(--praid-bloom-reach)),
+			#000
+		);
+	mask-image: linear-gradient(
+			to right,
+			#000,
+			transparent var(--praid-bloom-reach),
+			transparent calc(100% - var(--praid-bloom-reach)),
+			#000
+		),
+		linear-gradient(
+			to bottom,
+			#000,
+			transparent var(--praid-bloom-reach),
+			transparent calc(100% - var(--praid-bloom-reach)),
+			#000
+		);
+	-webkit-mask-composite: source-over;
+	mask-composite: add;
+
+	opacity: calc(var(--praid-level) * 0.42);
+	animation: praid-spin var(--praid-speed) linear infinite;
+}
+
+body.theme-dark .praid-bloom {
+	mix-blend-mode: screen;
+}
+
+/* --- the hairline ---------------------------------------------------------
+   Classic gradient-border: paint the full rect, then mask away everything
+   inside the padding box. Counter-rotating against the bloom keeps the two
+   from locking into a single visible wheel.
+   -------------------------------------------------------------------------- */
+
+.praid-edge {
+	padding: var(--praid-ring-width);
+	-webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+	-webkit-mask-clip: content-box, border-box;
+	-webkit-mask-composite: xor;
+	mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+	mask-clip: content-box, border-box;
+	mask-composite: exclude;
+
+	opacity: var(--praid-level);
+	animation: praid-spin calc(var(--praid-speed) * 1.6) linear infinite reverse;
+}
+
+@keyframes praid-spin {
+	to {
+		--praid-angle: 360deg;
+	}
+}
+
+/* --- states ---------------------------------------------------------------
+   A pulse is not just "brighter": it also spins up and widens the bloom, which
+   is what makes it read as a burst rather than a dimmer being turned.
+   -------------------------------------------------------------------------- */
+
+.praid-frame.praid-pulsing .praid-layer {
+	animation-duration: calc(var(--praid-speed) / 6);
+}
+
+.praid-frame.praid-pulsing .praid-edge {
+	animation-duration: calc(var(--praid-speed) / 4);
+}
+
+.praid-frame.praid-pulsing .praid-bloom {
+	opacity: calc(var(--praid-level) * 0.7);
+}
+
+/* Sustained mode breathes, so a long-running state never looks frozen. */
+.praid-frame.praid-sustained .praid-bloom {
+	animation: praid-spin var(--praid-speed) linear infinite,
+		praid-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes praid-breathe {
+	0%,
+	100% {
+		opacity: calc(var(--praid-level) * 0.3);
+	}
+	50% {
+		opacity: calc(var(--praid-level) * 0.6);
+	}
+}
+
+/* --- reduced motion -------------------------------------------------------
+   Hold the gradient still, but keep the colour. The glow still brightens and
+   dims in response to what you do; it just does not rotate.
+   -------------------------------------------------------------------------- */
+
+.praid-frame.praid-still .praid-layer {
+	animation: none !important;
+}
