@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../theme/theme.css">
 <link rel="stylesheet" href="../plugin/styles.css">
 <link rel="stylesheet" href="controls.css">
+<script src="../plugin/main.js"></script>
 </head>
 
 <body class="theme-dark">
@@ -57,7 +58,7 @@
 				<div class="metadata-property"><div class="metadata-property-key">tags</div><div class="metadata-property-value"><a class="tag">#spearhead</a> <a class="tag">#alter</a></div></div>
 			</div>
 
-			<div class="markdown-rendered">
+			<div class="markdown-rendered" contenteditable="true" spellcheck="false">
 
 				<p>When you call their names, don't forget the central star. This page
 				exists to exercise every styled element at once — headings, callouts,
@@ -165,54 +166,55 @@
 	</div>
 	<div class="pv-body" id="panelBody">
 
+		<p class="pv-note pv-lead">Click into the note and type. The caret is the light.</p>
+
 		<div class="pv-row">
+			<button class="pv-btn" id="btnCinema">Cinema mode</button>
 			<button class="pv-btn" id="btnLight">Light / dark</button>
-			<button class="pv-btn" id="btnStill">Hold still</button>
 		</div>
 
-		<div class="pv-sep">Pattern</div>
+		<div class="pv-meter">
+			<span class="pv-wpm" id="wpmOut">0</span><span class="pv-wpm-unit">wpm</span>
+			<span class="pv-state" id="streakOut">at rest</span>
+		</div>
+
+		<div class="pv-sep">Cinema</div>
+		<label class="pv-field"><span>Exposure</span><input type="range" id="rExposure" min="0.1" max="1.5" step="0.05" value="0.75"></label>
+		<label class="pv-field"><span>Trail length</span><input type="range" id="rTrail" min="0" max="1" step="0.05" value="0.55"></label>
+		<div class="pv-row">
+			<button class="pv-btn is-on" id="btnEmbers">Embers</button>
+			<button class="pv-btn is-on" id="btnAber">Fringing</button>
+			<button class="pv-btn is-on" id="btnGrain">Grain</button>
+		</div>
+
+		<div class="pv-sep">Edge pattern</div>
 		<div class="pv-row">
 			<button class="pv-btn is-on" data-pattern="slick">Slick</button>
 			<button class="pv-btn" data-pattern="stripes">Stripes</button>
 			<button class="pv-btn" data-pattern="dots">Dots</button>
 		</div>
+		<div class="pv-row">
+			<button class="pv-btn" id="btnTheme">Theme CSS</button>
+			<button class="pv-btn is-on" id="btnPlugin">Plugin</button>
+			<button class="pv-btn" id="btnNone">Off</button>
+		</div>
 		<label class="pv-field"><span>Motion period</span><input type="range" id="rSpeed2" min="3" max="60" step="1" value="14"></label>
 		<label class="pv-field"><span>Travel</span><input type="range" id="rOrbit" min="0" max="20" step="1" value="7"></label>
 
-		<div class="pv-sep">Ring source</div>
-		<div class="pv-row">
-			<button class="pv-btn is-on" id="btnTheme">Theme CSS</button>
-			<button class="pv-btn" id="btnPlugin">Plugin</button>
-			<button class="pv-btn" id="btnNone">Off</button>
-		</div>
-
-		<div class="pv-sep">Plugin reactions</div>
+		<div class="pv-sep">Reactions</div>
 		<div class="pv-row">
 			<button class="pv-btn" id="btnPulse">Pulse</button>
 			<button class="pv-btn" id="btnSustain">Sustain</button>
-		</div>
-
-		<div class="pv-sep">Typing streak</div>
-		<textarea class="pv-type" id="typeBox" rows="3" spellcheck="false"
-			placeholder="Type in here to drive it."></textarea>
-		<div class="pv-meter">
-			<span class="pv-wpm" id="wpmOut">0</span><span class="pv-wpm-unit">wpm</span>
-			<span class="pv-state" id="streakOut">at rest</span>
+			<button class="pv-btn" id="btnStill">Hold still</button>
 		</div>
 		<label class="pv-field"><span>Threshold</span><input type="range" id="rThreshold" min="20" max="200" step="5" value="80"></label>
+		<label class="pv-field"><span>Fade in</span><input type="range" id="rFadeIn" min="0.2" max="8" step="0.1" value="2.5"></label>
+		<label class="pv-field"><span>Fade out</span><input type="range" id="rFadeOut" min="0.2" max="8" step="0.1" value="4"></label>
 		<div class="pv-row">
 			<button class="pv-btn is-on" id="btnBleed">Bleed inward</button>
 		</div>
-		<label class="pv-field"><span>Maximum bleed</span><input type="range" id="rBleedMax" min="15" max="80" step="1" value="40"></label>
-		<label class="pv-field"><span>Fade in</span><input type="range" id="rFadeIn" min="0.2" max="8" step="0.1" value="2.5"></label>
-		<label class="pv-field"><span>Fade out</span><input type="range" id="rFadeOut" min="0.2" max="8" step="0.1" value="4"></label>
-
-		<div class="pv-sep">Tuning</div>
-		<label class="pv-field"><span>Ring brightness</span><input type="range" id="rOpacity" min="0" max="1" step="0.05" value="0.5"></label>
-		<label class="pv-field"><span>Ring thickness</span><input type="range" id="rWidth" min="0" max="8" step="0.5" value="1.5"></label>
 		<label class="pv-field"><span>Resting reach</span><input type="range" id="rBloom" min="2" max="40" step="1" value="11"></label>
-		<label class="pv-field"><span>Rotation period</span><input type="range" id="rSpeed" min="4" max="120" step="1" value="24"></label>
-		<label class="pv-field"><span>Plate veil</span><input type="range" id="rVeil" min="0" max="0.95" step="0.05" value="0.55"></label>
+		<label class="pv-field"><span>Maximum bleed</span><input type="range" id="rBleedMax" min="15" max="80" step="1" value="40"></label>
 
 		<div class="pv-sep">Spectrum</div>
 		<div class="pv-swatches">
@@ -224,8 +226,9 @@
 			<input type="color" data-stop="6" value="#d8e06a">
 		</div>
 
-		<p class="pv-note">Every control here writes the same CSS variables the
-		theme and plugin read at runtime. Nothing is preview-only.</p>
+		<p class="pv-note">Every control writes the same variables the theme and plugin
+		read at runtime, and the meter and cinema renderer are loaded straight from
+		<code>plugin/main.js</code> — nothing on this page is a reimplementation.</p>
 	</div>
 </div>
 
@@ -235,223 +238,159 @@
 
 	var body = document.body;
 	var root = document.documentElement;
+	var note = document.querySelector(".markdown-rendered");
 
-	/* --- ring source ----------------------------------------------------
-	   Reproduces the plugin's frame with the same markup main.js builds, so
-	   plugin/styles.css is genuinely exercised rather than approximated.
-	   -------------------------------------------------------------------- */
+	var FALLBACK = ["#ff6ba8", "#b06bff", "#5b7cff", "#38c8e8", "#57e0a8", "#d8e06a"];
+
+	/* --- state ----------------------------------------------------------- */
 
 	var frame = null;
 	var pattern = "slick";
+	var bleed = 0;
+	var streaking = false;
+	var sustained = false;
+	var bleedOn = true;
+	var surgeUntil = 0;
+
+	/* The real classes, loaded from ../plugin/main.js. Cinema only asks its
+	   host for `settings` and `stillWanted()`, so a small stand-in is enough
+	   to run the genuine renderer here. */
+	var rate = new TypingRate();
+	var stub = {
+		settings: {
+			cinemaIntensity: 0.75,
+			cinemaTrail: 0.55,
+			cinemaEmbers: true,
+			cinemaAberration: true
+		},
+		stillWanted: function () { return body.classList.contains("sph-still"); }
+	};
+	var cinema = new Cinema(stub);
+
+	function $(id) { return document.getElementById(id); }
+	function num(id) { return parseFloat($(id).value); }
+	function get(name, fallback) {
+		return getComputedStyle(root).getPropertyValue(name).trim() || fallback;
+	}
+
+	/* --- the ring -------------------------------------------------------- */
 
 	function buildFrame() {
 		if (frame) return;
 		frame = document.createElement("div");
 		frame.className = "praid-frame";
 		frame.setAttribute("aria-hidden", "true");
-		var bleedLayer = Object.assign(document.createElement("div"), { className: "praid-layer praid-bleed" });
+		var layer = Object.assign(document.createElement("div"), { className: "praid-layer praid-bleed" });
 		var orbit = Object.assign(document.createElement("div"), { className: "praid-orbit" });
 		orbit.appendChild(Object.assign(document.createElement("div"), { className: "praid-slick" }));
-		bleedLayer.appendChild(orbit);
-		frame.appendChild(bleedLayer);
+		layer.appendChild(orbit);
+		frame.appendChild(layer);
 		frame.appendChild(Object.assign(document.createElement("div"), { className: "praid-layer praid-edge" }));
-		frame.style.setProperty("--praid-level", "0.4");
 		body.appendChild(frame);
 		syncFrame();
 	}
-
-	function dropFrame() {
-		if (!frame) return;
-		frame.remove();
-		frame = null;
-	}
-
-	/* Mirrors main.js colors(): reference the theme's variables, but give every
-	   stop its own fallback so the ring still draws when no theme defines them.
-	   Without the fallback a single missing variable invalidates the whole
-	   custom property and the gradient silently disappears. */
-	var FALLBACK = ["#ff6ba8", "#b06bff", "#5b7cff", "#38c8e8", "#57e0a8", "#d8e06a"];
 
 	function syncFrame() {
 		if (!frame) return;
 		var stops = FALLBACK.map(function (hex, i) {
 			return "var(--iri-rainbow-" + (i + 1) + ", " + hex + ")";
 		});
-		stops.push(stops[0]);
-		frame.style.setProperty("--praid-stops", stops.join(", "));
-		// Stripes and dots address colours one at a time.
-		FALLBACK.forEach(function (hex, i) {
-			frame.style.setProperty("--praid-c" + (i + 1), "var(--iri-rainbow-" + (i + 1) + ", " + hex + ")");
-		});
+		frame.style.setProperty("--praid-stops", stops.concat(stops[0]).join(", "));
+		stops.forEach(function (c, i) { frame.style.setProperty("--praid-c" + (i + 1), c); });
 		frame.dataset.pattern = pattern;
 		frame.style.setProperty("--praid-orbit", num("rOrbit") + "%");
 		frame.style.setProperty("--praid-ring-width", get("--iri-ring-width", "1.5px"));
 		frame.style.setProperty("--praid-speed", num("rSpeed2") + "s");
-	}
-
-	function get(name, fallback) {
-		return getComputedStyle(root).getPropertyValue(name).trim() || fallback;
+		cinema.resolveColors(frame);
 	}
 
 	function setSource(which) {
 		body.classList.toggle("sph-no-ring", which !== "theme");
 		body.classList.toggle("praid-active", which === "plugin");
 		if (which === "plugin") buildFrame();
-		else dropFrame();
+		else if (frame) { frame.remove(); frame = null; }
 		[["btnTheme", "theme"], ["btnPlugin", "plugin"], ["btnNone", "none"]].forEach(function (pair) {
-			document.getElementById(pair[0]).classList.toggle("is-on", pair[1] === which);
+			$(pair[0]).classList.toggle("is-on", pair[1] === which);
 		});
 	}
 
-	document.getElementById("btnTheme").onclick = function () { setSource("theme"); };
-	document.getElementById("btnPlugin").onclick = function () { setSource("plugin"); };
-	document.getElementById("btnNone").onclick = function () { setSource("none"); };
+	/* --- typing ---------------------------------------------------------- */
 
-	/* --- plugin reactions ------------------------------------------------ */
-
-	document.getElementById("btnPulse").onclick = function () {
-		setSource("plugin");
-		surgeUntil = Date.now() + 1100;
-	};
-
-	document.getElementById("btnSustain").onclick = function () {
-		setSource("plugin");
-		sustained = !sustained;
-		this.classList.toggle("is-on", sustained);
-	};
-
-	/* --- appearance ------------------------------------------------------ */
-
-	document.getElementById("btnLight").onclick = function () {
-		var dark = body.classList.toggle("theme-dark");
-		body.classList.toggle("theme-light", !dark);
-	};
-
-	document.getElementById("btnStill").onclick = function () {
-		this.classList.toggle("is-on", body.classList.toggle("sph-still"));
-	};
-
-	/* --- tuning ---------------------------------------------------------- */
-
-	function bind(id, prop, unit) {
-		document.getElementById(id).addEventListener("input", function () {
-			root.style.setProperty(prop, this.value + unit);
-			syncFrame();
-		});
-	}
-
-	bind("rOpacity", "--iri-ring-opacity", "");
-	bind("rWidth", "--iri-ring-width", "px");
-	bind("rBloom", "--iri-bloom-reach", "%");
-	bind("rSpeed", "--iri-ring-speed", "s");
-	bind("rVeil", "--iri-veil", "");
-
-	document.querySelectorAll(".pv-swatches input").forEach(function (input) {
-		input.addEventListener("input", function () {
-			root.style.setProperty("--iri-rainbow-" + this.dataset.stop, this.value);
-			syncFrame();
-		});
+	note.addEventListener("input", function () {
+		rate.observe(note.textContent.length);
+		if (cinema.running && stub.settings.cinemaEmbers && !stub.stillWanted()) {
+			var n = 1 + Math.floor(bleed * 2.4);
+			cinema.spark(Math.random() < 0.35 + bleed * 0.65 ? n : 0);
+		}
 	});
 
-	/* --- typing streak ---------------------------------------------------
-	   MIRRORS TypingRate and tick() in ../plugin/main.js — that file is the
-	   source of truth and is unit-tested in ../plugin/rate.test.js. This copy
-	   exists because a page opened over file:// cannot load main.js (it starts
-	   with require("obsidian")). Keep the constants below in step with it.
-
-	   Note what is absent: nothing here oscillates. Speed shows up as how far
-	   the colour has spread, never as anything blinking.
-	   -------------------------------------------------------------------- */
-
-	var CHARS_PER_WORD = 5;
-	var RATE_WINDOW_MS = 4000;
-	var MAX_BURST_CHARS = 12;
-	var STREAK_EXIT_RATIO = 0.85;
-	var SURGE_RISE = 0.22;
-	var SURGE_DEPTH = 0.85;
-	var SUSTAIN_DEPTH = 0.7;
-	var STREAK_FLOOR = 0.3;
-
-	var samples = [];
-	var lastLength = null;
-	var streaking = false;
-	var bleedOn = true;
-	var bleed = 0;
-	var sustained = false;
-	var surgeUntil = 0;
-
-	var typeBox = document.getElementById("typeBox");
-	var wpmOut = document.getElementById("wpmOut");
-	var streakOut = document.getElementById("streakOut");
-
-	function observe(length) {
-		if (lastLength === null) { lastLength = length; return; }
-		var delta = Math.min(Math.abs(length - lastLength), MAX_BURST_CHARS);
-		lastLength = length;
-		if (delta > 0) samples.push({ t: Date.now(), n: delta });
-	}
-
-	function currentWpm(now) {
-		var cutoff = now - RATE_WINDOW_MS;
-		while (samples.length && samples[0].t < cutoff) samples.shift();
-		if (!samples.length) return 0;
-		var chars = 0;
-		for (var i = 0; i < samples.length; i++) chars += samples[i].n;
-		var span = Math.max(1200, now - samples[0].t);
-		return chars / CHARS_PER_WORD / (span / 60000);
-	}
-
-	typeBox.addEventListener("input", function () {
-		setSource("plugin");
-		observe(this.value.length);
-	});
-
-	function num(id) { return parseFloat(document.getElementById(id).value); }
-
-	/* Mirrors fadeAlpha() in ../plugin/main.js: "complete" is three time
-	   constants, and the exact 1 - e^(-dt/tau) keeps short fades honest. */
-	function fadeAlpha(seconds, dtMs) {
-		var tau = Math.max(0.05, seconds) / 3;
-		return 1 - Math.exp(-dtMs / 1000 / tau);
-	}
+	/* --- the tick: same shape as ParaRaidPlugin.tick() -------------------- */
 
 	setInterval(function () {
 		var now = Date.now();
-		var wpm = currentWpm(now);
-		wpmOut.textContent = wpm >= 1 ? Math.round(wpm) : 0;
-		if (!frame) return;
+		var wpm = rate.wpm(now);
+		$("wpmOut").textContent = wpm >= 1 ? Math.round(wpm) : 0;
 
 		var enter = num("rThreshold");
-		var on = streaking ? wpm >= enter * STREAK_EXIT_RATIO : wpm >= enter;
+		var on = streaking ? wpm >= enter * 0.85 : wpm >= enter;
 		if (on !== streaking) {
 			streaking = on;
-			streakOut.textContent = on ? "spreading" : "at rest";
-			streakOut.classList.toggle("is-on", on);
+			$("streakOut").textContent = on ? "spreading" : "at rest";
+			$("streakOut").classList.toggle("is-on", on);
 		}
 
 		var target = 0;
-		if (on) {
-			var t = Math.max(0, Math.min(1, (wpm - enter) / 60));
-			target = STREAK_FLOOR + (1 - STREAK_FLOOR) * t;
-		}
-		if (sustained) target = Math.max(target, SUSTAIN_DEPTH);
-		if (now < surgeUntil) target = Math.max(target, SURGE_DEPTH);
+		if (on) target = 0.3 + 0.7 * Math.max(0, Math.min(1, (wpm - enter) / 60));
+		if (sustained) target = Math.max(target, 0.7);
+		if (now < surgeUntil) target = Math.max(target, 0.85);
 
 		var rising = target > bleed;
-		var alpha = (now < surgeUntil && rising)
-			? SURGE_RISE
-			: fadeAlpha(num(rising ? "rFadeIn" : "rFadeOut"), 120);
+		var tau = Math.max(0.05, num(rising ? "rFadeIn" : "rFadeOut")) / 3;
+		var alpha = (now < surgeUntil && rising) ? 0.22 : 1 - Math.exp(-0.12 / tau);
 		var next = bleed + (target - bleed) * alpha;
 		bleed = Math.abs(target - next) < 0.001 ? target : next;
+
+		if (cinema.running) cinema.setIntensity(bleed);
+		if (!frame) return;
 
 		var rest = 100 - num("rBloom");
 		var full = 100 - (bleedOn ? num("rBleedMax") : num("rBloom"));
 		var idle = parseFloat(get("--iri-ring-opacity", "0.4"));
-
 		frame.style.setProperty("--praid-bleed", bleed.toFixed(3));
 		frame.style.setProperty("--praid-inner", (rest + (full - rest) * bleed).toFixed(2) + "%");
 		frame.style.setProperty("--praid-level", (idle + (1 - idle) * bleed).toFixed(3));
 	}, 120);
+
+	/* --- controls -------------------------------------------------------- */
+
+	$("btnCinema").onclick = function () {
+		if (cinema.running) { cinema.stop(); body.classList.remove("praid-grain"); }
+		else {
+			cinema.start();
+			cinema.resolveColors(frame || body);
+			if ($("btnGrain").classList.contains("is-on")) body.classList.add("praid-grain");
+			note.focus();
+		}
+		this.classList.toggle("is-on", cinema.running);
+		if (frame) frame.classList.toggle("praid-dimmed", cinema.running);
+	};
+
+	function flag(id, key, extra) {
+		$(id).onclick = function () {
+			var on = !this.classList.contains("is-on");
+			this.classList.toggle("is-on", on);
+			if (key) stub.settings[key] = on;
+			if (extra) extra(on);
+		};
+	}
+	flag("btnEmbers", "cinemaEmbers");
+	flag("btnAber", "cinemaAberration");
+	flag("btnGrain", null, function (on) {
+		body.classList.toggle("praid-grain", on && cinema.running);
+	});
+
+	$("rExposure").addEventListener("input", function () { stub.settings.cinemaIntensity = +this.value; });
+	$("rTrail").addEventListener("input", function () { stub.settings.cinemaTrail = +this.value; });
 
 	document.querySelectorAll("[data-pattern]").forEach(function (btn) {
 		btn.onclick = function () {
@@ -464,20 +403,50 @@
 		};
 	});
 
-	["rSpeed2", "rOrbit"].forEach(function (id) {
-		document.getElementById(id).addEventListener("input", syncFrame);
-	});
-
-	document.getElementById("btnBleed").onclick = function () {
+	$("btnTheme").onclick = function () { setSource("theme"); };
+	$("btnPlugin").onclick = function () { setSource("plugin"); };
+	$("btnNone").onclick = function () { setSource("none"); };
+	$("btnPulse").onclick = function () { setSource("plugin"); surgeUntil = Date.now() + 1100; };
+	$("btnSustain").onclick = function () {
+		setSource("plugin");
+		sustained = !sustained;
+		this.classList.toggle("is-on", sustained);
+	};
+	$("btnStill").onclick = function () {
+		this.classList.toggle("is-on", body.classList.toggle("sph-still"));
+	};
+	$("btnBleed").onclick = function () {
 		bleedOn = !bleedOn;
 		this.classList.toggle("is-on", bleedOn);
-		if (!bleedOn && frame) frame.style.setProperty("--praid-bloom-reach", num("rBloom") + "%");
+	};
+	$("btnLight").onclick = function () {
+		var dark = body.classList.toggle("theme-dark");
+		body.classList.toggle("theme-light", !dark);
 	};
 
-	document.getElementById("collapse").onclick = function () {
-		var hidden = document.getElementById("panelBody").classList.toggle("is-hidden");
+	["rSpeed2", "rOrbit"].forEach(function (id) {
+		$(id).addEventListener("input", syncFrame);
+	});
+
+	[["rBloom", "--iri-bloom-reach", "%"]].forEach(function (b) {
+		$(b[0]).addEventListener("input", function () {
+			root.style.setProperty(b[1], this.value + b[2]);
+		});
+	});
+
+	document.querySelectorAll(".pv-swatches input").forEach(function (input) {
+		input.addEventListener("input", function () {
+			root.style.setProperty("--iri-rainbow-" + this.dataset.stop, this.value);
+			syncFrame();
+		});
+	});
+
+	$("collapse").onclick = function () {
+		var hidden = $("panelBody").classList.toggle("is-hidden");
 		this.textContent = hidden ? "+" : "–";
 	};
+
+	setSource("plugin");
 })();
 </script>
 

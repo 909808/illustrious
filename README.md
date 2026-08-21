@@ -40,6 +40,7 @@ whole thing. Spearhead draws the ring with two fixed pseudo-elements on
 | React to typing | ❌ | ✅ |
 | Bleed colour inward above N wpm | ❌ | ✅ |
 | Slick / stripes / dots patterns, orbiting | ❌ | ✅ |
+| Cinema mode — caret as a light source | ❌ | ✅ |
 | Pulse on a command / hotkey | ❌ | ✅ |
 | Ring the *active pane* instead of the window | ❌ | ✅ |
 | Trigger from another plugin, Templater, QuickAdd | ❌ | ✅ |

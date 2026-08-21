@@ -190,3 +190,15 @@
 .pv-state.is-on {
 	color: #57e0a8;
 }
+
+.pv-lead {
+	margin: 0 0 10px;
+	color: #9fd8f2;
+	font-size: 10.5px;
+}
+
+.pv-note code {
+	font-family: ui-monospace, Menlo, Consolas, monospace;
+	font-size: 9.5px;
+	color: #97a3c6;
+}
