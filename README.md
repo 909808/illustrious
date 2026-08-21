@@ -39,6 +39,7 @@ whole thing. Spearhead draws the ring with two fixed pseudo-elements on
 | Colours, geometry, speed | ✅ (needs [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) for a UI) | ✅ native settings panel |
 | React to typing | ❌ | ✅ |
 | Bleed colour inward above N wpm | ❌ | ✅ |
+| Slick / stripes / dots patterns, orbiting | ❌ | ✅ |
 | Pulse on a command / hotkey | ❌ | ✅ |
 | Ring the *active pane* instead of the window | ❌ | ✅ |
 | Trigger from another plugin, Templater, QuickAdd | ❌ | ✅ |

@@ -20,8 +20,8 @@ There is no build step. `main.js` is hand-written CommonJS — edit it, run
 ## What it adds over the theme's CSS-only ring
 
 - **Bleeds colour inward as you type faster.** Measures your speed and lets an
-  iridescent film seep in from the edges above a threshold you pick, receding
-  when you stop.
+  iridescent pattern seep in from the edges above a threshold you pick,
+  receding when you stop. Slick, stripes or dots, each travelling a circle.
 - **Pulses.** On a hotkey, on note open, or from any other plugin.
 - **Sustained mode.** Holds lit and *breathes* — for long-running states where
   a static glow would look frozen.
@@ -43,6 +43,43 @@ What actually happens as you go faster:
   rest it is a thin rim; flat out it crosses well past halfway.
 - **It gets glossier.** Saturation lifts with the same value, so speed reads as
   a richer film rather than merely a brighter one.
+
+### Patterns
+
+Three, under **Motion → Pattern**:
+
+| | |
+| --- | --- |
+| **Slick** | The oil film. Two conic gradients struck from different origins, blended and blurred past the point where either is readable, so what survives is the interference between them. |
+| **Stripes** | Soft diagonal bands travelling across the window. |
+| **Dots** | Three tiled dot fields drifting together. The dots *grow* with the bleed rather than just brightening, so typing faster makes the field swell. |
+
+Whichever you pick also travels a circle, set by **Motion period** and **Travel**.
+The circular path comes from nesting — an orbit element turns, and the pattern
+inside it sits off-centre. Keyframing a transform around a circle would
+interpolate across each chord instead of along the arc, so the pattern would
+visibly pull toward the middle at every keyframe. Two elements and one rotation
+get it exactly right. **Travel: 0** holds it in the centre and lets it turn in
+place.
+
+Stripes and dots loop seamlessly rather than approximately. Stripes run along
+the element's own X axis under a static rotate, so their travel is a pure X
+translation and the loop distance is exactly the gradient's 232px period. The
+dot fields are 80/40/20px, every size dividing 80, so one 80px diagonal
+translation returns all three to phase at once.
+
+### Fades
+
+**Fade in** and **Fade out** are separate sliders, 0.2 to 8 seconds. Setting
+them apart from each other is what stops the effect reading as a light being
+dimmed: a slow arrival with a quick departure feels like something washing in,
+the reverse like something draining away.
+
+Both are the time to *visually* complete. Under the hood the eased value is a
+first-order filter, which never truly arrives, so "complete" is taken as three
+time constants — within about 5%, the point where the eye stops being able to
+tell. A commanded pulse ignores your fade-in and always arrives in ~0.5s, so it
+still registers as an event however slow you have set the rest.
 
 **Bleed colour inward with speed** turns the spreading off on its own — you keep
 the brightening, the edge just stays where it is. *Speed range* sets what counts
@@ -148,8 +185,9 @@ Spearhead, Siri, Ice, Gold, Ember, or a custom comma-separated list.
 Two absolutely-positioned layers sharing one conic gradient:
 
 - **Bleed** — a radial mask whose transparent core is dragged toward the centre
-  as you speed up, revealing the oil film beneath it. This layer is the only
-  thing that moves in response to you.
+  as you speed up, revealing the pattern beneath it. This layer is the only one
+  that moves in response to *you*; the pattern's own motion is constant.
+- **Orbit** — turns, carrying the off-centre pattern around a circle.
 - **Edge** — a conic gradient masked to a hairline via the padding-box /
   content-box XOR, counter-rotating against the film.
 

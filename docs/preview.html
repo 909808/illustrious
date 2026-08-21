@@ -170,6 +170,15 @@
 			<button class="pv-btn" id="btnStill">Hold still</button>
 		</div>
 
+		<div class="pv-sep">Pattern</div>
+		<div class="pv-row">
+			<button class="pv-btn is-on" data-pattern="slick">Slick</button>
+			<button class="pv-btn" data-pattern="stripes">Stripes</button>
+			<button class="pv-btn" data-pattern="dots">Dots</button>
+		</div>
+		<label class="pv-field"><span>Motion period</span><input type="range" id="rSpeed2" min="3" max="60" step="1" value="14"></label>
+		<label class="pv-field"><span>Travel</span><input type="range" id="rOrbit" min="0" max="20" step="1" value="7"></label>
+
 		<div class="pv-sep">Ring source</div>
 		<div class="pv-row">
 			<button class="pv-btn is-on" id="btnTheme">Theme CSS</button>
@@ -195,6 +204,8 @@
 			<button class="pv-btn is-on" id="btnBleed">Bleed inward</button>
 		</div>
 		<label class="pv-field"><span>Maximum bleed</span><input type="range" id="rBleedMax" min="15" max="80" step="1" value="40"></label>
+		<label class="pv-field"><span>Fade in</span><input type="range" id="rFadeIn" min="0.2" max="8" step="0.1" value="2.5"></label>
+		<label class="pv-field"><span>Fade out</span><input type="range" id="rFadeOut" min="0.2" max="8" step="0.1" value="4"></label>
 
 		<div class="pv-sep">Tuning</div>
 		<label class="pv-field"><span>Ring brightness</span><input type="range" id="rOpacity" min="0" max="1" step="0.05" value="0.5"></label>
@@ -231,15 +242,18 @@
 	   -------------------------------------------------------------------- */
 
 	var frame = null;
+	var pattern = "slick";
 
 	function buildFrame() {
 		if (frame) return;
 		frame = document.createElement("div");
 		frame.className = "praid-frame";
 		frame.setAttribute("aria-hidden", "true");
-		var bleed = Object.assign(document.createElement("div"), { className: "praid-layer praid-bleed" });
-		bleed.appendChild(Object.assign(document.createElement("div"), { className: "praid-slick" }));
-		frame.appendChild(bleed);
+		var bleedLayer = Object.assign(document.createElement("div"), { className: "praid-layer praid-bleed" });
+		var orbit = Object.assign(document.createElement("div"), { className: "praid-orbit" });
+		orbit.appendChild(Object.assign(document.createElement("div"), { className: "praid-slick" }));
+		bleedLayer.appendChild(orbit);
+		frame.appendChild(bleedLayer);
 		frame.appendChild(Object.assign(document.createElement("div"), { className: "praid-layer praid-edge" }));
 		frame.style.setProperty("--praid-level", "0.4");
 		body.appendChild(frame);
@@ -265,8 +279,14 @@
 		});
 		stops.push(stops[0]);
 		frame.style.setProperty("--praid-stops", stops.join(", "));
+		// Stripes and dots address colours one at a time.
+		FALLBACK.forEach(function (hex, i) {
+			frame.style.setProperty("--praid-c" + (i + 1), "var(--iri-rainbow-" + (i + 1) + ", " + hex + ")");
+		});
+		frame.dataset.pattern = pattern;
+		frame.style.setProperty("--praid-orbit", num("rOrbit") + "%");
 		frame.style.setProperty("--praid-ring-width", get("--iri-ring-width", "1.5px"));
-		frame.style.setProperty("--praid-speed", get("--iri-ring-speed", "24s"));
+		frame.style.setProperty("--praid-speed", num("rSpeed2") + "s");
 	}
 
 	function get(name, fallback) {
@@ -347,8 +367,6 @@
 	var RATE_WINDOW_MS = 4000;
 	var MAX_BURST_CHARS = 12;
 	var STREAK_EXIT_RATIO = 0.85;
-	var BLEED_RISE = 0.055;
-	var BLEED_FALL = 0.035;
 	var SURGE_RISE = 0.22;
 	var SURGE_DEPTH = 0.85;
 	var SUSTAIN_DEPTH = 0.7;
@@ -390,6 +408,13 @@
 
 	function num(id) { return parseFloat(document.getElementById(id).value); }
 
+	/* Mirrors fadeAlpha() in ../plugin/main.js: "complete" is three time
+	   constants, and the exact 1 - e^(-dt/tau) keeps short fades honest. */
+	function fadeAlpha(seconds, dtMs) {
+		var tau = Math.max(0.05, seconds) / 3;
+		return 1 - Math.exp(-dtMs / 1000 / tau);
+	}
+
 	setInterval(function () {
 		var now = Date.now();
 		var wpm = currentWpm(now);
@@ -413,7 +438,9 @@
 		if (now < surgeUntil) target = Math.max(target, SURGE_DEPTH);
 
 		var rising = target > bleed;
-		var alpha = (now < surgeUntil && rising) ? SURGE_RISE : (rising ? BLEED_RISE : BLEED_FALL);
+		var alpha = (now < surgeUntil && rising)
+			? SURGE_RISE
+			: fadeAlpha(num(rising ? "rFadeIn" : "rFadeOut"), 120);
 		var next = bleed + (target - bleed) * alpha;
 		bleed = Math.abs(target - next) < 0.001 ? target : next;
 
@@ -425,6 +452,21 @@
 		frame.style.setProperty("--praid-inner", (rest + (full - rest) * bleed).toFixed(2) + "%");
 		frame.style.setProperty("--praid-level", (idle + (1 - idle) * bleed).toFixed(3));
 	}, 120);
+
+	document.querySelectorAll("[data-pattern]").forEach(function (btn) {
+		btn.onclick = function () {
+			pattern = this.dataset.pattern;
+			document.querySelectorAll("[data-pattern]").forEach(function (b) {
+				b.classList.toggle("is-on", b === btn);
+			});
+			setSource("plugin");
+			syncFrame();
+		};
+	});
+
+	["rSpeed2", "rOrbit"].forEach(function (id) {
+		document.getElementById(id).addEventListener("input", syncFrame);
+	});
 
 	document.getElementById("btnBleed").onclick = function () {
 		bleedOn = !bleedOn;

@@ -61,14 +61,8 @@ const STREAK_EXIT_RATIO = 0.85;
    photosensitivity hazard, and the effect reads better as liquid anyway.
    -------------------------------------------------------------------------- */
 
-/** ~2.2s to settle. Colour arrives at the pace of something spreading. */
-const BLEED_RISE = 0.055;
-
-/** ~3.4s. It recedes slower than it advances — a stain drying, not a light
-    switching off. Slowest part of the whole effect, deliberately. */
-const BLEED_FALL = 0.035;
-
-/** A commanded pulse should feel like an event, so it arrives in ~0.5s. */
+/** A commanded pulse should feel like an event, so it arrives in ~0.5s
+    regardless of how long the user has set the ordinary fade in. */
 const SURGE_RISE = 0.22;
 
 /** How far a pulse and a sustained hold push the bleed. */
@@ -78,6 +72,20 @@ const SUSTAIN_DEPTH = 0.7;
 /** Crossing the threshold lands here rather than at 0, so a streak beginning
     is visible immediately instead of fading up from nothing. */
 const STREAK_FLOOR = 0.3;
+
+/** Per-tick coefficient of the first-order filter that eases `bleed`, for a
+    fade that should be visually complete after `seconds`.
+
+    A first-order filter never actually arrives, so "complete" is taken as
+    three time constants — the point where it is within ~5% and the eye stops
+    being able to tell. Solving that back gives tau = seconds / 3, and the
+    exact per-step coefficient for a step of dt is 1 - e^(-dt/tau). Using the
+    exact form rather than dt/tau keeps the fade honest at short durations,
+    where the linear approximation overshoots badly. */
+function fadeAlpha(seconds, dtMs) {
+	const tau = Math.max(0.05, seconds) / 3;
+	return 1 - Math.exp(-dtMs / 1000 / tau);
+}
 
 const DEFAULTS = {
 	enabled: true,
@@ -96,7 +104,16 @@ const DEFAULTS = {
 	// Intensity
 	idleLevel: 0.4,
 	activeLevel: 1,
-	speed: 24,
+
+	// Motion
+	pattern: "slick", // "slick" | "stripes" | "dots"
+	speed: 14, // seconds for one turn of the motion
+	orbit: 7, // how far off-centre the pattern travels, in % of the window
+
+	// Fades. Separate on purpose: an asymmetric fade is what makes the effect
+	// feel like a substance rather than a light being dimmed.
+	fadeIn: 2.5,
+	fadeOut: 4,
 
 	// Reactions
 	typingMode: "streak", // "off" | "nudge" | "streak"
@@ -263,7 +280,12 @@ class ParaRaidPlugin extends Plugin {
 		// .praid-bleed carries the mask that decides how far in the colour
 		// reaches; .praid-slick is the film it reveals.
 		this.bleedEl = this.frame.createDiv({ cls: "praid-layer praid-bleed" });
-		this.slick = this.bleedEl.createDiv({ cls: "praid-slick" });
+		// The orbit turns; the pattern inside it is offset from centre. Nesting
+		// gives a true circular path, which keyframing a transform cannot —
+		// interpolating between points on a circle cuts across the chord, so a
+		// keyframed "circle" is really a polygon that pulses toward the middle.
+		this.orbit = this.bleedEl.createDiv({ cls: "praid-orbit" });
+		this.slick = this.orbit.createDiv({ cls: "praid-slick" });
 		this.edge = this.frame.createDiv({ cls: "praid-layer praid-edge" });
 
 		document.body.appendChild(this.frame);
@@ -308,10 +330,15 @@ class ParaRaidPlugin extends Plugin {
 		const stops = this.colors();
 		// Repeat the first stop so the conic gradient closes seamlessly.
 		root.style.setProperty("--praid-stops", stops.concat(stops[0]).join(", "));
+		// Stripes and dots need to address colours one at a time, which a
+		// joined list cannot do.
+		stops.forEach((c, i) => root.style.setProperty(`--praid-c${i + 1}`, c));
 
 		root.style.setProperty("--praid-ring-width", `${s.ringWidth}px`);
 		root.style.setProperty("--praid-radius", `${s.radius}px`);
 		root.style.setProperty("--praid-speed", `${s.speed}s`);
+		root.style.setProperty("--praid-orbit", `${s.orbit}%`);
+		root.dataset.pattern = s.pattern;
 
 		const still = s.respectReducedMotion && this.motionQuery.matches;
 		root.toggleClass("praid-still", still);
@@ -422,9 +449,7 @@ class ParaRaidPlugin extends Plugin {
 		const alpha =
 			now < this.surgeUntil && rising
 				? SURGE_RISE
-				: rising
-					? BLEED_RISE
-					: BLEED_FALL;
+				: fadeAlpha(rising ? s.fadeIn : s.fadeOut, RATE_TICK_MS);
 
 		const next = this.bleed + (target - this.bleed) * alpha;
 		// Settle exactly, or the filter chases the last thousandth forever and
@@ -702,7 +727,71 @@ class ParaRaidSettingTab extends PluginSettingTab {
 
 		this.slider(containerEl, "Resting brightness", "idleLevel", 0, 1, 0.05);
 		this.slider(containerEl, "Working brightness", "activeLevel", 0, 1, 0.05);
-		this.slider(containerEl, "Rotation period", "speed", 4, 120, 1, "In seconds.");
+
+		/* --- motion ------------------------------------------------------- */
+		new Setting(containerEl).setName("Motion").setHeading();
+
+		new Setting(containerEl)
+			.setName("Pattern")
+			.setDesc(
+				"Slick is an oil film — soft interfering bands. Stripes are soft diagonal " +
+					"bands travelling across. Dots are a drifting field that swells as you type."
+			)
+			.addDropdown((d) => {
+				d.addOption("slick", "Slick");
+				d.addOption("stripes", "Stripes");
+				d.addOption("dots", "Dots");
+				d.setValue(s.pattern).onChange(async (v) => {
+					s.pattern = v;
+					await save();
+				});
+			});
+
+		this.slider(
+			containerEl,
+			"Motion period",
+			"speed",
+			3,
+			60,
+			1,
+			"Seconds for one turn. Lower is faster — the pattern travels a circle in this time."
+		);
+		this.slider(
+			containerEl,
+			"Travel",
+			"orbit",
+			0,
+			20,
+			1,
+			"How far off-centre the pattern is carried as it goes round, as a percentage of the window. 0 holds it still in the middle."
+		);
+
+		/* --- fades -------------------------------------------------------- */
+		new Setting(containerEl).setName("Fades").setHeading();
+
+		new Setting(containerEl).setDesc(
+			"Set these apart from each other and the effect stops feeling like a light being dimmed. " +
+				"A slow fade in with a quicker fade out reads as something arriving; the reverse reads as something draining away."
+		);
+
+		this.slider(
+			containerEl,
+			"Fade in",
+			"fadeIn",
+			0.2,
+			8,
+			0.1,
+			"Seconds for the colour to arrive once you cross the threshold."
+		);
+		this.slider(
+			containerEl,
+			"Fade out",
+			"fadeOut",
+			0.2,
+			8,
+			0.1,
+			"Seconds for it to drain away once you stop."
+		);
 
 		/* --- typing ------------------------------------------------------- */
 		new Setting(containerEl).setName("Typing").setHeading();

@@ -47,9 +47,8 @@
 	--praid-speed: 24s;
 	--praid-stops: #ff6ba8, #b06bff, #5b7cff, #38c8e8, #57e0a8, #d8e06a, #ff6ba8;
 
-	/* How soft the film is. Large on purpose: below about 40px the conic bands
-	   stay legible as bands and it reads as a colour wheel, not as liquid. */
-	--praid-slick-blur: 64px;
+	/* How far off-centre the pattern is carried by the orbit. */
+	--praid-orbit: 7%;
 
 	position: fixed;
 	inset: 0;
@@ -108,6 +107,12 @@
 /* Screen on dark grounds so the colour reads as light in the room rather than
    paint over the top; multiply on light grounds so it stains instead of
    washing out. Both are what "bleeding into the background" actually needs. */
+/* Stripes carry far less ink than the film — most of the pattern is gaps — so
+   they need a higher ceiling to land with the same weight on screen. */
+.praid-frame[data-pattern="stripes"] .praid-bleed {
+	opacity: calc(var(--praid-level) * 0.58);
+}
+
 body.theme-dark .praid-bleed {
 	mix-blend-mode: screen;
 }
@@ -116,18 +121,45 @@ body.theme-light .praid-bleed {
 	mix-blend-mode: multiply;
 }
 
-/* --- the oil film ---------------------------------------------------------
-   Two conic sweeps struck from different origins and blended, then blurred
-   past the point where either is individually readable. What survives is the
-   interference between them — bands that swell and pinch as the two rotate
-   against each other, which is the thing that reads as oil on water.
-
-   Oversized so the rotation and drift never expose a corner.
+/* --- motion ---------------------------------------------------------------
+   .praid-orbit turns; the pattern inside it sits off-centre. That nesting is
+   what produces a true circular path — keyframing a transform around a circle
+   interpolates across each chord instead of along the arc, so the pattern
+   would visibly pull toward the middle at every keyframe. Two elements and one
+   rotation get it exactly right and cost nothing.
    -------------------------------------------------------------------------- */
 
+.praid-orbit {
+	position: absolute;
+	inset: 0;
+	animation: praid-turn calc(var(--praid-speed) * 1.7) linear infinite;
+	will-change: transform;
+}
+
+@keyframes praid-turn {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Common to every pattern. Oversized so neither the orbit nor the pattern's
+   own travel can ever expose a corner. */
 .praid-slick {
 	position: absolute;
-	inset: -35%;
+	inset: -40%;
+	transform: translate(var(--praid-orbit), 0);
+	will-change: transform, filter;
+}
+
+/* ===========================================================================
+   PATTERN 1 — slick
+   Two conic gradients struck from different origins, blended and blurred past
+   the point where either is individually readable. What survives is the
+   interference between them: bands that swell and pinch as the two turn
+   against each other, the way a thin film on water does.
+   ========================================================================= */
+
+.praid-frame[data-pattern="slick"] .praid-slick {
 	background:
 		/* pearlescent highlights, screened over the film */
 		radial-gradient(45% 60% at 22% 26%, rgba(255, 255, 255, 0.16), transparent 68%),
@@ -138,29 +170,92 @@ body.theme-light .praid-bleed {
 	background-blend-mode: screen, screen, soft-light, normal;
 
 	/* Saturation lifts with the bleed, so going faster looks *glossier* rather
-	   than merely brighter. */
-	filter: blur(var(--praid-slick-blur))
-		saturate(calc(1.1 + var(--praid-bleed) * 0.35)) contrast(1.02);
+	   than merely brighter. Below about 40px of blur the conic bands stay
+	   legible as bands and it reads as a colour wheel, not as liquid. */
+	filter: blur(64px) saturate(calc(1.1 + var(--praid-bleed) * 0.35)) contrast(1.02);
+	animation: praid-spin var(--praid-speed) linear infinite;
+}
 
-	animation: praid-spin calc(var(--praid-speed) * 2.4) linear infinite,
-		praid-drift 31s ease-in-out infinite alternate;
-	will-change: transform;
+/* ===========================================================================
+   PATTERN 2 — stripes
+   Soft bands travelling across the window on the diagonal.
+
+   The gradient runs along the element's own X axis and the element carries a
+   static rotate, so the travel is a pure X translation in local space. That
+   means the loop distance is exactly the gradient's period — 232px — and the
+   seam is mathematically invisible rather than approximately hidden.
+   ========================================================================= */
+
+.praid-frame[data-pattern="stripes"] .praid-slick {
+	background: repeating-linear-gradient(
+		90deg,
+		transparent 0 46px,
+		var(--praid-c1) 54px 68px,
+		transparent 76px 108px,
+		var(--praid-c3) 116px 126px,
+		transparent 134px 168px,
+		var(--praid-c5) 176px 186px,
+		transparent 194px 232px
+	);
+	/* Enough blur to lose the hard edges, not enough to lose the bands. */
+	filter: blur(16px) saturate(calc(1 + var(--praid-bleed) * 0.4));
+	animation: praid-stripe-flow calc(var(--praid-speed) * 0.55) linear infinite;
+}
+
+@keyframes praid-stripe-flow {
+	from {
+		transform: translate(var(--praid-orbit), 0) rotate(24deg) translateX(0);
+	}
+	to {
+		transform: translate(var(--praid-orbit), 0) rotate(24deg) translateX(232px);
+	}
+}
+
+/* ===========================================================================
+   PATTERN 3 — dots
+   Three tiled dot fields at 80 / 40 / 20px. Every size divides 80, so one
+   80px diagonal translation returns all three to their starting phase at once
+   and the field loops seamlessly.
+
+   The dots grow with the bleed rather than fading in, so typing faster makes
+   them swell rather than merely brighten.
+   ========================================================================= */
+
+.praid-frame[data-pattern="dots"] .praid-slick {
+	--praid-dot: calc(1px + var(--praid-bleed) * 5px);
+	background-image: radial-gradient(
+			circle at 50% 50%,
+			var(--praid-c1) 0 calc(var(--praid-dot) * 1.6),
+			transparent calc(var(--praid-dot) * 1.6 + 1.5px)
+		),
+		radial-gradient(
+			circle at 50% 50%,
+			var(--praid-c4) 0 var(--praid-dot),
+			transparent calc(var(--praid-dot) + 1.5px)
+		),
+		radial-gradient(
+			circle at 50% 50%,
+			var(--praid-c6) 0 calc(var(--praid-dot) * 0.55),
+			transparent calc(var(--praid-dot) * 0.55 + 1px)
+		);
+	background-size: 80px 80px, 40px 40px, 20px 20px;
+	background-position: 0 0, 12px 20px, 6px 6px;
+	filter: blur(5px) saturate(calc(1 + var(--praid-bleed) * 0.5));
+	animation: praid-dot-drift calc(var(--praid-speed) * 0.9) linear infinite;
+}
+
+@keyframes praid-dot-drift {
+	from {
+		transform: translate(var(--praid-orbit), 0) translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate(var(--praid-orbit), 0) translate3d(80px, 80px, 0);
+	}
 }
 
 @keyframes praid-spin {
 	to {
 		--praid-angle: 360deg;
-	}
-}
-
-/* Slow, off-centre wander. Paired with the rotation it stops the film from
-   ever repeating a recognisable position. */
-@keyframes praid-drift {
-	from {
-		transform: translate3d(-3%, 2%, 0) scale(1.05);
-	}
-	to {
-		transform: translate3d(4%, -3%, 0) scale(1.14);
 	}
 }
 
@@ -191,6 +286,7 @@ body.theme-light .praid-bleed {
    -------------------------------------------------------------------------- */
 
 .praid-frame.praid-still .praid-slick,
+.praid-frame.praid-still .praid-orbit,
 .praid-frame.praid-still .praid-edge {
 	animation: none !important;
 }
