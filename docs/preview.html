@@ -183,6 +183,19 @@
 			<button class="pv-btn" id="btnSustain">Sustain</button>
 		</div>
 
+		<div class="pv-sep">Typing streak</div>
+		<textarea class="pv-type" id="typeBox" rows="3" spellcheck="false"
+			placeholder="Type in here to drive it."></textarea>
+		<div class="pv-meter">
+			<span class="pv-wpm" id="wpmOut">0</span><span class="pv-wpm-unit">wpm</span>
+			<span class="pv-state" id="streakOut">below threshold</span>
+		</div>
+		<label class="pv-field"><span>Threshold</span><input type="range" id="rThreshold" min="20" max="200" step="5" value="80"></label>
+		<div class="pv-row">
+			<button class="pv-btn is-on" id="btnBleed">Bleed inward</button>
+		</div>
+		<label class="pv-field"><span>Maximum bleed</span><input type="range" id="rBleedMax" min="12" max="50" step="1" value="32"></label>
+
 		<div class="pv-sep">Tuning</div>
 		<label class="pv-field"><span>Ring brightness</span><input type="range" id="rOpacity" min="0" max="1" step="0.05" value="0.5"></label>
 		<label class="pv-field"><span>Ring thickness</span><input type="range" id="rWidth" min="0" max="8" step="0.5" value="1.5"></label>
@@ -327,6 +340,97 @@
 			syncFrame();
 		});
 	});
+
+	/* --- typing streak ---------------------------------------------------
+	   MIRRORS TypingRate and tickRate() in ../plugin/main.js — that file is the
+	   source of truth and is unit-tested in ../plugin/rate.test.js. This copy
+	   exists because a page opened over file:// cannot load main.js (it starts
+	   with require("obsidian")). Keep the four constants below in step with it.
+	   -------------------------------------------------------------------- */
+
+	var CHARS_PER_WORD = 5;
+	var RATE_WINDOW_MS = 4000;
+	var MAX_BURST_CHARS = 12;
+	var STREAK_EXIT_RATIO = 0.85;
+	var TEMPO_STEPS = [1.15, 0.92, 0.72, 0.55];
+
+	var samples = [];
+	var lastLength = null;
+	var streaking = false;
+	var tempoStep = -1;
+	var bleedOn = true;
+
+	var typeBox = document.getElementById("typeBox");
+	var wpmOut = document.getElementById("wpmOut");
+	var streakOut = document.getElementById("streakOut");
+
+	function observe(length) {
+		if (lastLength === null) { lastLength = length; return; }
+		var delta = Math.min(Math.abs(length - lastLength), MAX_BURST_CHARS);
+		lastLength = length;
+		if (delta > 0) samples.push({ t: Date.now(), n: delta });
+	}
+
+	function currentWpm(now) {
+		var cutoff = now - RATE_WINDOW_MS;
+		while (samples.length && samples[0].t < cutoff) samples.shift();
+		if (!samples.length) return 0;
+		var chars = 0;
+		for (var i = 0; i < samples.length; i++) chars += samples[i].n;
+		var span = Math.max(1200, now - samples[0].t);
+		return chars / CHARS_PER_WORD / (span / 60000);
+	}
+
+	typeBox.addEventListener("input", function () {
+		setSource("plugin");
+		observe(this.value.length);
+	});
+
+	function setTempo(step) {
+		if (step === tempoStep || !frame) return;
+		tempoStep = step;
+		if (step < 0) frame.style.removeProperty("--praid-throb-period");
+		else frame.style.setProperty("--praid-throb-period", TEMPO_STEPS[step] + "s");
+	}
+
+	function num(id) { return parseFloat(document.getElementById(id).value); }
+
+	setInterval(function () {
+		var wpm = currentWpm(Date.now());
+		wpmOut.textContent = wpm >= 1 ? Math.round(wpm) : 0;
+		if (!frame) return;
+
+		var enter = num("rThreshold");
+		var on = streaking ? wpm >= enter * STREAK_EXIT_RATIO : wpm >= enter;
+		if (on !== streaking) {
+			streaking = on;
+			frame.classList.toggle("praid-streaking", on);
+			streakOut.textContent = on ? "streaking" : "below threshold";
+			streakOut.classList.toggle("is-on", on);
+		}
+
+		var base = num("rBloom");
+		if (!on) {
+			setTempo(-1);
+			frame.style.setProperty("--praid-bloom-reach", base + "%");
+			frame.style.setProperty("--praid-level", get("--iri-ring-opacity", "0.4"));
+			return;
+		}
+
+		var t = Math.max(0, Math.min(1, (wpm - enter) / 60));
+		var idle = parseFloat(get("--iri-ring-opacity", "0.4"));
+		frame.style.setProperty("--praid-level", String(idle + (1 - idle) * (0.6 + 0.4 * t)));
+		if (bleedOn) {
+			frame.style.setProperty("--praid-bloom-reach", (base + (num("rBleedMax") - base) * t) + "%");
+		}
+		setTempo(Math.min(TEMPO_STEPS.length - 1, Math.floor(t * TEMPO_STEPS.length)));
+	}, 120);
+
+	document.getElementById("btnBleed").onclick = function () {
+		bleedOn = !bleedOn;
+		this.classList.toggle("is-on", bleedOn);
+		if (!bleedOn && frame) frame.style.setProperty("--praid-bloom-reach", num("rBloom") + "%");
+	};
 
 	document.getElementById("collapse").onclick = function () {
 		var hidden = document.getElementById("panelBody").classList.toggle("is-hidden");

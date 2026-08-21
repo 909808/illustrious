@@ -19,14 +19,64 @@ There is no build step. `main.js` is hand-written CommonJS — edit it, run
 
 ## What it adds over the theme's CSS-only ring
 
-- **Reacts to typing.** Lifts to working brightness while you type, decays when
-  you stop.
+- **Throbs while you are on a typing streak.** Measures your speed and pulses
+  continuously above a threshold you pick, stopping when you stop.
 - **Pulses.** On a hotkey, on note open, or from any other plugin.
 - **Sustained mode.** Holds lit and *breathes* — for long-running states where
   a static glow would look frozen.
 - **Active-pane scope.** Ring the pane you are working in instead of the whole
   window. Tracks the rectangle through splits, sidebar drags, and resizes.
 - **A real settings panel** — no Style Settings required.
+
+## Typing streaks
+
+Set **Typing → React to typing** to *Throb above a speed*, pick a threshold, and
+the ring pulses for exactly as long as you hold that pace. Cross the line and it
+starts; drop below and it stops. There is no timer to wait out — the meter
+decays on its own the moment you stop feeding it.
+
+Two things scale with how far above the threshold you are:
+
+- **Tempo.** The pulse gets faster, in four discrete gears. Discrete on purpose:
+  `animation-duration` cannot be interpolated, so a tempo that varied smoothly
+  would restart the cycle on every change and visibly stutter. Four gears read
+  as the effect shifting up.
+- **Bleed.** The colour seeps further in from the edges toward the middle of the
+  screen. **Bleed colour inward with speed** turns this off on its own — you
+  keep the throb, the edge just stays where it is.
+
+*Speed range* sets what counts as flat out: with a threshold of 80 and a range
+of 60, you hit maximum tempo and bleed at 140 wpm.
+
+Turn on **Show words per minute** to get a live readout in the status bar. Type
+normally for a minute, see what you actually run at, and set the threshold just
+above it — that way the effect means "you are going well", not "you are typing".
+
+### It does not read what you type
+
+The meter watches **one integer: the document's length**, read from CodeMirror
+on each edit and differenced against the last reading. Five characters make a
+word, which is the same definition every typing test uses.
+
+- **No key handler exists anywhere in this plugin.** Key identity is not
+  discarded after the fact — it is never observed. Grep for `keydown`; there is
+  nothing to find.
+- **Nothing is stored.** The samples are a few dozen `{timestamp, count}` pairs
+  that age out after four seconds and vanish on unload. Only your settings are
+  written to disk.
+- **Nothing is sent.** The plugin makes no network requests at all.
+
+Worth keeping in proportion: any Obsidian plugin can already call `vault.read()`
+on every note you have ever written. That is the baseline capability of the
+plugin API. A counter that knows your document got seven characters longer is
+strictly less than that. The trust boundary in Obsidian is whether you run a
+plugin at all — and this one is a single readable file you own.
+
+The rate meter is unit-tested against a fake clock:
+
+```bash
+node plugin/rate.test.js
+```
 
 ## Commands
 
@@ -35,6 +85,7 @@ There is no build step. `main.js` is hand-written CommonJS — edit it, run
 | Toggle the glow | On / off |
 | Pulse once | One burst |
 | Toggle sustained resonance | Hold lit until toggled back |
+| Toggle the words-per-minute readout | Show/hide the status bar meter |
 
 Bind them under **Settings → Hotkeys**.
 
@@ -82,8 +133,13 @@ Everything visible scales off one inherited `--praid-level` (0–1) with a singl
 CSS transition, so typing nudges, pulses, and settling all ease the same way
 without any JS animation loop.
 
-Reduced motion holds the gradient still but keeps the brightness response —
-it still tells you things, it just does not spin.
+Reduced motion holds the gradient still but keeps the brightness and bleed
+response — it still tells you things, it just does not spin or throb.
+
+The bleed depth is a **registered** custom property (`@property --praid-bloom-reach`,
+declared as a `<percentage>`). That registration is what makes it animatable: an
+unregistered custom property is an opaque token stream and can only jump between
+values, so without it the colour would snap inward in steps instead of seeping.
 
 ## Notes
 

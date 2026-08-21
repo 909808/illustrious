@@ -12,6 +12,17 @@
 	initial-value: 0deg;
 }
 
+/* Registering this is what makes it animatable. An unregistered custom
+   property is an opaque token stream, so it can only ever jump between values;
+   registered as a <percentage> it interpolates, and the colour seeps inward
+   instead of stepping. It inherits because the mask that consumes it lives on
+   a child layer, while JS writes it on the frame. */
+@property --praid-bloom-reach {
+	syntax: "<percentage>";
+	inherits: true;
+	initial-value: 11%;
+}
+
 .praid-frame {
 	--praid-level: 0.4;
 	--praid-ring-width: 1.5px;
@@ -25,6 +36,10 @@
 	z-index: 9999;
 	pointer-events: none;
 	contain: layout style paint;
+
+	/* Slower than the opacity transition: brightness should snap to a change
+	   in pace, while depth should feel like something spreading. */
+	transition: --praid-bloom-reach 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Pane scope: main.js writes left/top/width/height, so inset must let go. */
@@ -134,6 +149,49 @@ body.theme-dark .praid-bloom {
 	opacity: calc(var(--praid-level) * 0.7);
 }
 
+/* --- typing streak --------------------------------------------------------
+   Applied while measured speed is above the threshold, and removed the moment
+   it drops — so the throb runs for exactly as long as the streak does.
+
+   The period comes from JS as one of four fixed values rather than a
+   continuous function of speed: animation-duration does not interpolate, so a
+   smoothly-varying tempo restarts the cycle on every change and visibly
+   stutters. Discrete gears read as the effect shifting up, which is the thing
+   it is trying to say anyway.
+   -------------------------------------------------------------------------- */
+
+.praid-frame.praid-streaking .praid-bloom {
+	animation: praid-spin var(--praid-speed) linear infinite,
+		praid-throb var(--praid-throb-period, 1.15s) ease-in-out infinite;
+}
+
+.praid-frame.praid-streaking .praid-edge {
+	animation: praid-spin calc(var(--praid-speed) * 1.6) linear infinite reverse,
+		praid-throb-edge var(--praid-throb-period, 1.15s) ease-in-out infinite;
+}
+
+/* Asymmetric on purpose — a fast attack and a slower fall reads as a pulse.
+   An even sine reads as breathing, which is the sustained state's job. */
+@keyframes praid-throb {
+	0%,
+	100% {
+		opacity: calc(var(--praid-level) * 0.26);
+	}
+	38% {
+		opacity: calc(var(--praid-level) * 0.72);
+	}
+}
+
+@keyframes praid-throb-edge {
+	0%,
+	100% {
+		opacity: calc(var(--praid-level) * 0.6);
+	}
+	38% {
+		opacity: var(--praid-level);
+	}
+}
+
 /* Sustained mode breathes, so a long-running state never looks frozen. */
 .praid-frame.praid-sustained .praid-bloom {
 	animation: praid-spin var(--praid-speed) linear infinite,
@@ -157,4 +215,18 @@ body.theme-dark .praid-bloom {
 
 .praid-frame.praid-still .praid-layer {
 	animation: none !important;
+}
+
+/* --- words-per-minute readout ---------------------------------------------
+   Sits in the status bar. Tabular figures so the number does not jitter the
+   items beside it as digits change eight times a second.
+   -------------------------------------------------------------------------- */
+
+.status-bar-item.praid-wpm {
+	font-variant-numeric: tabular-nums;
+	color: var(--text-faint);
+}
+
+.status-bar-item.praid-wpm.praid-hidden {
+	display: none;
 }

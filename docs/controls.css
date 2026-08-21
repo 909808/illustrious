@@ -131,3 +131,62 @@
 	line-height: 1.5;
 	color: #5d6790;
 }
+
+/* --- typing streak demo --------------------------------------------------- */
+
+.pv-type {
+	width: 100%;
+	margin: 2px 0 8px;
+	padding: 7px 8px;
+	border: 1px solid rgba(159, 216, 242, 0.22);
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.35);
+	color: #dfe6f5;
+	font: inherit;
+	font-size: 11.5px;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.pv-type:focus {
+	outline: none;
+	border-color: rgba(159, 216, 242, 0.5);
+}
+
+.pv-type::placeholder {
+	color: #5d6790;
+}
+
+.pv-meter {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	margin-bottom: 4px;
+}
+
+.pv-wpm {
+	font-size: 22px;
+	font-variant-numeric: tabular-nums;
+	color: #9fd8f2;
+	line-height: 1;
+}
+
+.pv-wpm-unit {
+	font-size: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: #5d6790;
+}
+
+.pv-state {
+	margin-left: auto;
+	font-size: 9.5px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: #5d6790;
+	transition: color 160ms;
+}
+
+.pv-state.is-on {
+	color: #57e0a8;
+}

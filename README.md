@@ -38,6 +38,7 @@ whole thing. Spearhead draws the ring with two fixed pseudo-elements on
 | Ambient rotating glow | ✅ | ✅ |
 | Colours, geometry, speed | ✅ (needs [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) for a UI) | ✅ native settings panel |
 | React to typing | ❌ | ✅ |
+| Pulse on a typing streak above N wpm | ❌ | ✅ |
 | Pulse on a command / hotkey | ❌ | ✅ |
 | Ring the *active pane* instead of the window | ❌ | ✅ |
 | Trigger from another plugin, Templater, QuickAdd | ❌ | ✅ |
@@ -117,7 +118,7 @@ window.dispatchEvent(new CustomEvent("para-raid", { detail: { action: "off" } })
 
 ```
 theme/           Spearhead — theme.css, manifest.json
-plugin/          Para-RAID — main.js, styles.css, manifest.json
+plugin/          Para-RAID — main.js, styles.css, manifest.json, rate.test.js
 docs/            preview.html — the look, in a browser, without a vault
 install.sh       symlink or copy both into a vault
 ```

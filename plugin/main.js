@@ -8,6 +8,10 @@
    Written as plain CommonJS on purpose. No build step, no node_modules: edit
    this file, hit "Reload app without saving", see the change. If you outgrow
    that, see README.md for the TypeScript migration path.
+
+   On typing speed and privacy — see TypingRate below. The short version: this
+   plugin never registers a key handler and never reads a character of your
+   text. It watches one integer, the document's length, and differences it.
    ========================================================================== */
 
 const { Plugin, PluginSettingTab, Setting, Notice } = require("obsidian");
@@ -25,6 +29,32 @@ const PALETTES = {
 	gold: ["#e2c377", "#fff0c4", "#c9963f", "#ffdf9e", "#a97f1e", "#f5e6bd"],
 	ember: ["#ff5f6d", "#ffc371", "#ff5f6d", "#c33764", "#ff8a5c", "#f9484a"],
 };
+
+/* --- typing-rate tuning ---------------------------------------------------
+   Constants rather than settings: these shape *how the meter behaves*, and
+   getting them wrong produces a confusing reading rather than a preference.
+   -------------------------------------------------------------------------- */
+
+/** The typing-test convention: one "word" is five characters, whatever they are. */
+const CHARS_PER_WORD = 5;
+
+/** Sliding window. Long enough to be steady, short enough to feel immediate. */
+const RATE_WINDOW_MS = 4000;
+
+/** How often the rate is recomputed. Also how fast it decays once you stop. */
+const RATE_TICK_MS = 120;
+
+/** A single edit larger than this is a paste or a template, not typing. */
+const MAX_BURST_CHARS = 12;
+
+/** Leave the streak below the threshold you entered it at, so the boundary
+    does not chatter when you hover right on it. */
+const STREAK_EXIT_RATIO = 0.85;
+
+/** Throb periods, slowest to fastest. Quantised on purpose: animation-duration
+    cannot be interpolated, so a continuously-varying tempo visibly stutters
+    every time it changes. Four discrete gears read as deliberate instead. */
+const TEMPO_STEPS = [1.15, 0.92, 0.72, 0.55];
 
 const DEFAULTS = {
 	enabled: true,
@@ -46,21 +76,107 @@ const DEFAULTS = {
 	speed: 24,
 
 	// Reactions
-	reactToTyping: true,
-	typingDecay: 1400,
+	typingMode: "streak", // "off" | "nudge" | "streak"
+	typingDecay: 1400, // nudge mode only
+	streakThreshold: 80, // wpm at which the throb starts
+	streakSpan: 60, // wpm above the threshold that counts as "flat out"
+	streakBleed: true, // let colour seep inward as you speed up
+	bleedMax: 32, // how deep, in %, at flat out
+	showWpm: true,
 	pulseOnFileOpen: false,
 	respectReducedMotion: true,
 };
 
+/* ---------------------------------------------------------------------------
+   TypingRate
+
+   A words-per-minute meter that never sees what you type.
+
+   The only thing fed into it is the *length* of the document — one integer,
+   read from CodeMirror's state. The difference between successive lengths is
+   how many characters an edit added or removed; five of those make a "word",
+   which is the same definition every typing test uses. No key handler is
+   registered anywhere in this plugin, so key identity is not merely discarded,
+   it is never observed. Nothing here is written to disk or sent anywhere: the
+   samples are a few dozen {timestamp, count} pairs that age out after four
+   seconds and vanish entirely when the plugin unloads.
+
+   Deletions count. Backspacing over a typo is still typing, and a meter that
+   rewarded you for never correcting yourself would be measuring the wrong
+   thing.
+   -------------------------------------------------------------------------- */
+
+class TypingRate {
+	constructor() {
+		this.samples = [];
+		this.lastLength = null;
+	}
+
+	/** Forget the current document — call when switching files, so the jump
+	    from one document's length to another's is not counted as typing. */
+	rebase(length) {
+		this.lastLength = typeof length === "number" ? length : null;
+	}
+
+	reset() {
+		this.samples.length = 0;
+		this.lastLength = null;
+	}
+
+	/** Record one edit, given only the document's new length.
+	    `now` is injectable so the meter can be tested against a fake clock. */
+	observe(length, now) {
+		if (this.lastLength === null) {
+			this.lastLength = length;
+			return;
+		}
+		// Clamp rather than discard: a paste should not read as 400 wpm, but a
+		// multi-character IME commit or an autocomplete is still real input.
+		const delta = Math.min(
+			Math.abs(length - this.lastLength),
+			MAX_BURST_CHARS
+		);
+		this.lastLength = length;
+		if (delta > 0) {
+			this.samples.push({ t: now === undefined ? Date.now() : now, n: delta });
+		}
+	}
+
+	/** Words per minute over the trailing window. Decays to 0 on its own once
+	    the samples age out, which is what makes the effect stop when you do. */
+	wpm(now) {
+		const cutoff = now - RATE_WINDOW_MS;
+		while (this.samples.length && this.samples[0].t < cutoff) {
+			this.samples.shift();
+		}
+		if (!this.samples.length) return 0;
+
+		let chars = 0;
+		for (const s of this.samples) chars += s.n;
+
+		// Measure over the span actually covered by samples, floored so that
+		// the first keystroke of a burst cannot divide by ~0 and read as 900.
+		const span = Math.max(1200, now - this.samples[0].t);
+		return chars / CHARS_PER_WORD / (span / 60000);
+	}
+}
+
 class ParaRaidPlugin extends Plugin {
 	async onload() {
-		this.settings = Object.assign({}, DEFAULTS, await this.loadData());
+		await this.loadSettings();
 
 		this.frame = null;
 		this.decayTimer = null;
 		this.pulseTimer = null;
-		this.sustained = false; // "thinking" mode: hold at full until told otherwise
+		this.sustained = false; // hold at full until told otherwise
 		this.rafHandle = null;
+
+		this.rate = new TypingRate();
+		this.wpm = 0;
+		this.streaking = false;
+		this.tempoStep = -1;
+		this.shownWpm = null;
+		this.lastEditor = null;
 
 		this.motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 		this.onMotionChange = () => this.applySettings();
@@ -70,6 +186,10 @@ class ParaRaidPlugin extends Plugin {
 		this.applySettings();
 		this.registerReactions();
 		this.registerCommands();
+
+		this.registerInterval(
+			window.setInterval(() => this.tickRate(), RATE_TICK_MS)
+		);
 
 		this.addSettingTab(new ParaRaidSettingTab(this.app, this));
 
@@ -93,16 +213,29 @@ class ParaRaidPlugin extends Plugin {
 		window.clearTimeout(this.pulseTimer);
 		if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
 		if (this.paneObserver) this.paneObserver.disconnect();
+		this.rate.reset();
 		if (this.frame) this.frame.remove();
 		document.body.classList.remove("praid-active");
 	}
 
+	async loadSettings() {
+		const data = await this.loadData();
+		this.settings = Object.assign({}, DEFAULTS, data);
+
+		// `reactToTyping` became the three-way `typingMode` — carry the old
+		// choice across rather than silently switching behaviour under anyone.
+		if (data && data.typingMode === undefined && "reactToTyping" in data) {
+			this.settings.typingMode = data.reactToTyping ? "nudge" : "off";
+		}
+		delete this.settings.reactToTyping;
+	}
+
 	/* ----------------------------------------------------------------------
 	   DOM
-	   Two stacked layers, same trick as the theme's CSS-only ring: a soft
-	   bloom masked to fade inward from the edges, and a crisp hairline masked
-	   with the padding-box XOR. Separating them means each can rotate at its
-	   own speed, which is what stops the colour from looking like a wheel.
+	   Two stacked layers: a soft bloom masked to fade inward from the edges,
+	   and a crisp hairline masked with the padding-box XOR. Separating them
+	   means each can rotate at its own speed, which is what stops the colour
+	   from looking like a wheel.
 	   ---------------------------------------------------------------------- */
 
 	build() {
@@ -115,6 +248,9 @@ class ParaRaidPlugin extends Plugin {
 
 		document.body.appendChild(this.frame);
 		document.body.addClass("praid-active");
+
+		this.wpmEl = this.addStatusBarItem();
+		this.wpmEl.addClass("praid-wpm");
 	}
 
 	/* ----------------------------------------------------------------------
@@ -123,15 +259,14 @@ class ParaRaidPlugin extends Plugin {
 	   ---------------------------------------------------------------------- */
 
 	colors() {
+		const fallback = this.resolvedPalette();
 		if (this.settings.followTheme) {
-			// Defer to the theme's contract, falling back per-stop to the
-			// chosen palette if the active theme does not define it.
-			const fallback = this.resolvedPalette();
-			return fallback.map(
-				(hex, i) => `var(--iri-rainbow-${i + 1}, ${hex})`
-			);
+			// Defer to the theme's contract, but give every stop its own
+			// fallback: one unresolved var invalidates the whole custom
+			// property and the gradient disappears entirely.
+			return fallback.map((hex, i) => `var(--iri-rainbow-${i + 1}, ${hex})`);
 		}
-		return this.resolvedPalette();
+		return fallback;
 	}
 
 	resolvedPalette() {
@@ -152,15 +287,12 @@ class ParaRaidPlugin extends Plugin {
 
 		const stops = this.colors();
 		// Repeat the first stop so the conic gradient closes seamlessly.
-		root.style.setProperty(
-			"--praid-stops",
-			stops.concat(stops[0]).join(", ")
-		);
+		root.style.setProperty("--praid-stops", stops.concat(stops[0]).join(", "));
 
 		root.style.setProperty("--praid-ring-width", `${s.ringWidth}px`);
-		root.style.setProperty("--praid-bloom-reach", `${s.bloomReach}%`);
 		root.style.setProperty("--praid-radius", `${s.radius}px`);
 		root.style.setProperty("--praid-speed", `${s.speed}s`);
+		this.resetBleed();
 
 		const still = s.respectReducedMotion && this.motionQuery.matches;
 		root.toggleClass("praid-still", still);
@@ -172,6 +304,10 @@ class ParaRaidPlugin extends Plugin {
 		if (s.scope === "pane") this.watchPane();
 		else this.unwatchPane();
 
+		if (s.typingMode !== "streak") this.endStreak();
+		if (this.wpmEl) this.wpmEl.toggleClass("praid-hidden", !s.showWpm);
+		this.shownWpm = null;
+
 		this.setLevel(this.sustained ? s.activeLevel : s.idleLevel);
 	}
 
@@ -181,8 +317,121 @@ class ParaRaidPlugin extends Plugin {
 		this.frame.style.setProperty("--praid-level", String(clamped));
 	}
 
+	/** Return the bleed to its resting depth. The CSS transition on the
+	    registered --praid-bloom-reach property eases it back on its own. */
+	resetBleed() {
+		if (!this.frame) return;
+		this.frame.style.setProperty(
+			"--praid-bloom-reach",
+			`${this.settings.bloomReach}%`
+		);
+	}
+
 	/* ----------------------------------------------------------------------
-	   Behaviour
+	   Typing speed
+	   ---------------------------------------------------------------------- */
+
+	/** The document's LENGTH — an integer. Character data is never touched,
+	    which is what keeps this a rate meter rather than a key logger. */
+	docLength(editor) {
+		const cm = editor && editor.cm;
+		if (cm && cm.state && cm.state.doc) return cm.state.doc.length;
+		// Older editor internals: fall back to the public API. The string is
+		// measured and dropped on the same line; nothing inspects it.
+		return editor && editor.getValue ? editor.getValue().length : null;
+	}
+
+	onEdit(editor) {
+		if (this.settings.typingMode === "off") return;
+
+		const length = this.docLength(editor);
+		if (length === null) return;
+
+		// Switching documents changes the length by an arbitrary amount that
+		// has nothing to do with how fast anyone is typing.
+		if (editor !== this.lastEditor) {
+			this.lastEditor = editor;
+			this.rate.rebase(length);
+			return;
+		}
+
+		this.rate.observe(length);
+		if (this.settings.typingMode === "nudge") this.nudge();
+	}
+
+	/** Runs on a fixed interval so the rate keeps falling after you stop —
+	    an event-driven meter would freeze at your last reading forever. */
+	tickRate() {
+		if (!this.frame) return;
+
+		const streakMode =
+			this.settings.enabled && this.settings.typingMode === "streak";
+		if (!streakMode && !this.settings.showWpm) return;
+
+		this.wpm = this.rate.wpm(Date.now());
+		this.renderWpm();
+		if (!streakMode) return;
+
+		const s = this.settings;
+		const enter = s.streakThreshold;
+		const exit = enter * STREAK_EXIT_RATIO;
+		const streaking = this.streaking ? this.wpm >= exit : this.wpm >= enter;
+
+		if (streaking !== this.streaking) {
+			this.streaking = streaking;
+			this.frame.toggleClass("praid-streaking", streaking);
+		}
+
+		if (!streaking) {
+			this.endStreak();
+			return;
+		}
+
+		// 0 at the threshold, 1 at flat out. Everything below is driven off it.
+		const t = Math.max(
+			0,
+			Math.min(1, (this.wpm - enter) / Math.max(1, s.streakSpan))
+		);
+
+		// Brightness starts most of the way up the moment the streak begins,
+		// so crossing the threshold registers as an event rather than a fade.
+		this.setLevel(s.idleLevel + (s.activeLevel - s.idleLevel) * (0.6 + 0.4 * t));
+
+		if (s.streakBleed) {
+			const reach = s.bloomReach + (s.bleedMax - s.bloomReach) * t;
+			this.frame.style.setProperty("--praid-bloom-reach", `${reach}%`);
+		}
+
+		this.setTempo(Math.min(TEMPO_STEPS.length - 1, Math.floor(t * TEMPO_STEPS.length)));
+	}
+
+	endStreak() {
+		if (!this.frame) return;
+		this.streaking = false;
+		this.frame.removeClass("praid-streaking");
+		this.setTempo(-1);
+		this.resetBleed();
+		this.settle();
+	}
+
+	/** Quantised — see TEMPO_STEPS. */
+	setTempo(step) {
+		if (step === this.tempoStep) return;
+		this.tempoStep = step;
+		if (step < 0) this.frame.style.removeProperty("--praid-throb-period");
+		else this.frame.style.setProperty("--praid-throb-period", `${TEMPO_STEPS[step]}s`);
+	}
+
+	renderWpm() {
+		if (!this.wpmEl || !this.settings.showWpm) return;
+		const value = this.wpm >= 1 ? Math.round(this.wpm) : 0;
+		if (value === this.shownWpm) return; // 8 ticks a second; only touch the DOM on change
+		this.shownWpm = value;
+		this.wpmEl.setText(value ? `${value} wpm` : "");
+	}
+
+	/* ----------------------------------------------------------------------
+	   Other behaviour
 	   ---------------------------------------------------------------------- */
 
 	/** Flare to full, then settle back to idle. */
@@ -207,7 +456,6 @@ class ParaRaidPlugin extends Plugin {
 
 	/** Brief lift while the user is typing, decaying once they stop. */
 	nudge() {
-		if (!this.settings.enabled || !this.settings.reactToTyping) return;
 		this.setLevel(this.settings.activeLevel);
 		window.clearTimeout(this.decayTimer);
 		this.decayTimer = window.setTimeout(
@@ -225,11 +473,13 @@ class ParaRaidPlugin extends Plugin {
 
 	registerReactions() {
 		this.registerEvent(
-			this.app.workspace.on("editor-change", () => this.nudge())
+			this.app.workspace.on("editor-change", (editor) => this.onEdit(editor))
 		);
 
 		this.registerEvent(
 			this.app.workspace.on("file-open", () => {
+				this.rate.reset();
+				this.lastEditor = null;
 				if (this.settings.pulseOnFileOpen) this.pulse(700);
 			})
 		);
@@ -274,6 +524,15 @@ class ParaRaidPlugin extends Plugin {
 			id: "toggle-sustained",
 			name: "Toggle sustained resonance",
 			callback: () => this.setSustained(!this.sustained),
+		});
+
+		this.addCommand({
+			id: "toggle-wpm",
+			name: "Toggle the words-per-minute readout",
+			callback: async () => {
+				this.settings.showWpm = !this.settings.showWpm;
+				await this.saveSettings();
+			},
 		});
 	}
 
@@ -376,21 +635,19 @@ class ParaRaidSettingTab extends PluginSettingTab {
 				})
 			);
 
-		new Setting(containerEl)
-			.setName("Palette")
-			.addDropdown((d) => {
-				d.addOption("spearhead", "Spearhead");
-				d.addOption("siri", "Siri");
-				d.addOption("ice", "Ice");
-				d.addOption("gold", "Gold");
-				d.addOption("ember", "Ember");
-				d.addOption("custom", "Custom");
-				d.setValue(s.palette).onChange(async (v) => {
-					s.palette = v;
-					await save();
-					this.display();
-				});
+		new Setting(containerEl).setName("Palette").addDropdown((d) => {
+			d.addOption("spearhead", "Spearhead");
+			d.addOption("siri", "Siri");
+			d.addOption("ice", "Ice");
+			d.addOption("gold", "Gold");
+			d.addOption("ember", "Ember");
+			d.addOption("custom", "Custom");
+			d.setValue(s.palette).onChange(async (v) => {
+				s.palette = v;
+				await save();
+				this.display();
 			});
+		});
 
 		if (s.palette === "custom") {
 			new Setting(containerEl)
@@ -419,31 +676,116 @@ class ParaRaidSettingTab extends PluginSettingTab {
 				});
 			});
 
-		this.slider(containerEl, "Ring thickness", "ringWidth", 0, 8, 0.5, "px");
-		this.slider(containerEl, "Bloom reach", "bloomReach", 2, 40, 1, "%");
-		this.slider(containerEl, "Corner radius", "radius", 0, 32, 1, "px");
+		this.slider(containerEl, "Ring thickness", "ringWidth", 0, 8, 0.5, "In pixels.");
+		this.slider(
+			containerEl,
+			"Resting bleed",
+			"bloomReach",
+			2,
+			40,
+			1,
+			"How far colour reaches inward from the edge when nothing is happening, as a percentage."
+		);
+		this.slider(containerEl, "Corner radius", "radius", 0, 32, 1, "In pixels.");
 
 		/* --- intensity ---------------------------------------------------- */
 		new Setting(containerEl).setName("Intensity").setHeading();
 
-		this.slider(containerEl, "Resting brightness", "idleLevel", 0, 1, 0.05, "");
-		this.slider(containerEl, "Working brightness", "activeLevel", 0, 1, 0.05, "");
-		this.slider(containerEl, "Rotation period", "speed", 4, 120, 1, "s");
+		this.slider(containerEl, "Resting brightness", "idleLevel", 0, 1, 0.05);
+		this.slider(containerEl, "Working brightness", "activeLevel", 0, 1, 0.05);
+		this.slider(containerEl, "Rotation period", "speed", 4, 120, 1, "In seconds.");
 
-		/* --- reactions ---------------------------------------------------- */
-		new Setting(containerEl).setName("Reactions").setHeading();
+		/* --- typing ------------------------------------------------------- */
+		new Setting(containerEl).setName("Typing").setHeading();
 
 		new Setting(containerEl)
 			.setName("React to typing")
-			.setDesc("Lift to working brightness while you type, then decay.")
+			.setDesc(
+				"Streak mode measures your speed and throbs while you are above the threshold, " +
+					"stopping when you stop. It counts the document's length, never your keystrokes."
+			)
+			.addDropdown((d) => {
+				d.addOption("off", "Don't react");
+				d.addOption("nudge", "Brighten while typing");
+				d.addOption("streak", "Throb above a speed");
+				d.setValue(s.typingMode).onChange(async (v) => {
+					s.typingMode = v;
+					await save();
+					this.display();
+				});
+			});
+
+		if (s.typingMode === "nudge") {
+			this.slider(
+				containerEl,
+				"Decay",
+				"typingDecay",
+				200,
+				5000,
+				100,
+				"How long after your last keystroke the glow settles, in milliseconds."
+			);
+		}
+
+		if (s.typingMode === "streak") {
+			this.slider(
+				containerEl,
+				"Threshold",
+				"streakThreshold",
+				20,
+				200,
+				5,
+				"Words per minute at which the throb starts. Turn on the readout below to find yours."
+			);
+			this.slider(
+				containerEl,
+				"Speed range",
+				"streakSpan",
+				20,
+				120,
+				5,
+				"How many words per minute above the threshold counts as flat out — where the effect maxes out."
+			);
+
+			new Setting(containerEl)
+				.setName("Bleed colour inward with speed")
+				.setDesc(
+					"Let the colour seep further toward the middle of the screen the faster you go. " +
+						"Turn this off to keep the throb but hold the edge where it is."
+				)
+				.addToggle((t) =>
+					t.setValue(s.streakBleed).onChange(async (v) => {
+						s.streakBleed = v;
+						await save();
+						this.display();
+					})
+				);
+
+			if (s.streakBleed) {
+				this.slider(
+					containerEl,
+					"Maximum bleed",
+					"bleedMax",
+					12,
+					50,
+					1,
+					"How far inward the colour reaches at flat out, as a percentage of the window."
+				);
+			}
+		}
+
+		new Setting(containerEl)
+			.setName("Show words per minute")
+			.setDesc("A live readout in the status bar. Useful for picking a threshold.")
 			.addToggle((t) =>
-				t.setValue(s.reactToTyping).onChange(async (v) => {
-					s.reactToTyping = v;
+				t.setValue(s.showWpm).onChange(async (v) => {
+					s.showWpm = v;
 					await save();
 				})
 			);
 
-		this.slider(containerEl, "Typing decay", "typingDecay", 200, 5000, 100, "ms");
+		/* --- other -------------------------------------------------------- */
+		new Setting(containerEl).setName("Other").setHeading();
 
 		new Setting(containerEl)
 			.setName("Pulse when a note opens")
@@ -457,7 +799,8 @@ class ParaRaidSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Respect reduced motion")
 			.setDesc(
-				"When your OS asks for reduced motion, hold the gradient still instead of rotating it."
+				"When your OS asks for reduced motion, hold the gradient still instead of rotating " +
+					"or throbbing. Brightness and bleed still respond."
 			)
 			.addToggle((t) =>
 				t.setValue(s.respectReducedMotion).onChange(async (v) => {
@@ -467,9 +810,11 @@ class ParaRaidSettingTab extends PluginSettingTab {
 			);
 	}
 
-	slider(containerEl, name, key, min, max, step, unit) {
+	slider(containerEl, name, key, min, max, step, desc) {
 		const s = this.plugin.settings;
-		new Setting(containerEl).setName(name).addSlider((sl) =>
+		const setting = new Setting(containerEl).setName(name);
+		if (desc) setting.setDesc(desc);
+		setting.addSlider((sl) =>
 			sl
 				.setLimits(min, max, step)
 				.setValue(s[key])
@@ -479,18 +824,8 @@ class ParaRaidSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				})
 		);
-		if (unit) {
-			// Obsidian's dynamic tooltip shows the raw number; the unit lives
-			// in the description so the value is never ambiguous.
-			const el = containerEl.lastElementChild;
-			const desc = el && el.querySelector(".setting-item-description");
-			if (desc) desc.setText(`in ${unit}`);
-			else if (el) {
-				const info = el.querySelector(".setting-item-info");
-				if (info) info.createDiv({ cls: "setting-item-description", text: `in ${unit}` });
-			}
-		}
 	}
 }
 
 module.exports = ParaRaidPlugin;
+module.exports.TypingRate = TypingRate;
